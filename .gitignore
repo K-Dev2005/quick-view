@@ -1,0 +1,19 @@
+# Build outputs
+/build/
+/out/
+/dist/
+/vcpkg_installed/
+/CMakeUserPresets.json
+
+# IDE / OS
+/.vs/
+/.vscode/
+/.idea/
+*.user
+*.suo
+*.log
+Thumbs.db
+Desktop.ini
+
+# Temporary test artifacts (keep curated samples if added explicitly)
+/tests/tmp/
