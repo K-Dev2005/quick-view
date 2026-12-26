@@ -112,7 +112,7 @@ std::unique_ptr<IViewer> ViewerRegistry::createUnsupportedViewer(const QString& 
     const QString ext = normalizeExtension(QFileInfo(filePath).suffix());
     const QString message = ext.isEmpty()
                                 ? QObject::tr("This file has no extension and cannot be matched to a built-in viewer.")
-                                : QObject::tr("QuickView does not support \".%1\" files. Supported types include "
+                                : QObject::tr("QuickGlance does not support \".%1\" files. Supported types include "
                                               "PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, CSV, DOC, DOCX, PPT, and PPTX.")
                                       .arg(ext);
 

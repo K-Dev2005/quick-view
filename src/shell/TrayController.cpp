@@ -205,7 +205,7 @@ void TrayController::onHotkeyActivated() {
         return;
     }
 
-    // If QuickView's preview window itself is currently active, pressing the same shortcut closes it.
+    // If QuickGlance's preview window itself is currently active, pressing the same shortcut closes it.
     if (m_mainWindow->isVisible() && m_mainWindow->isActiveWindow()) {
         m_mainWindow->hideToTray();
         return;
@@ -213,7 +213,7 @@ void TrayController::onHotkeyActivated() {
 
     const SelectionQueryResult sel = ExplorerSelection::queryForegroundSelection();
     if (sel.context == ForegroundContext::OtherApp) {
-        return; // Ignore hotkey outside File Explorer / Desktop / QuickView
+        return; // Ignore hotkey outside File Explorer / Desktop / QuickGlance
     }
     if (sel.isTypingOrRenaming) {
         return; // Never interrupt inline rename or text-box typing

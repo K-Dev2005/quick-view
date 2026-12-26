@@ -369,7 +369,7 @@ bool MainWindow::openFile(const QString& filePath) {
         auto* errorViewer = static_cast<StatusViewer*>(viewer.get());
         errorViewer->showMessage(
             tr("Cannot Open Folder"),
-            tr("QuickView previews individual files. Please select a file instead of a folder."),
+            tr("QuickGlance previews individual files. Please select a file instead of a folder."),
             absolutePath
         );
         m_currentFilePath = absolutePath;
@@ -556,7 +556,7 @@ bool MainWindow::saveCurrentFile() {
         confirm.setIcon(QMessageBox::Question);
         confirm.setWindowTitle(tr("Overwrite Original File?"));
         confirm.setText(tr("Do you want to overwrite \"%1\"?").arg(info.fileName()));
-        confirm.setInformativeText(tr("QuickView never overwrites your original file without asking."));
+        confirm.setInformativeText(tr("QuickGlance never overwrites your original file without asking."));
 
         QPushButton* overwriteBtn = confirm.addButton(tr("Overwrite Original"), QMessageBox::DestructiveRole);
         QPushButton* saveAsCopyBtn = confirm.addButton(tr("Save As Copy…"), QMessageBox::AcceptRole);
@@ -741,7 +741,7 @@ void MainWindow::showSupportedFormats() {
     QMessageBox::information(
         this,
         tr("Supported Formats"),
-        tr("QuickView supports:\n\n%1").arg(lines.join('\n'))
+        tr("QuickGlance supports:\n\n%1").arg(lines.join('\n'))
     );
 }
 

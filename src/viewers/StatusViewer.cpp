@@ -111,7 +111,7 @@ LoadResult StatusViewer::openFile(const QString& filePath) {
     }
 
     if (info.isDir()) {
-        const QString msg = tr("QuickView opens files, not folders. Choose a supported file to preview.");
+        const QString msg = tr("QuickGlance opens files, not folders. Choose a supported file to preview.");
         showMessage(tr("Cannot Open Folder"), msg, filePath);
         emit loadFailed(filePath, msg);
         return LoadResult::failure(msg);
@@ -145,7 +145,7 @@ LoadResult StatusViewer::openFile(const QString& filePath) {
             const QString ext = info.suffix().isEmpty()
                                     ? tr("(no extension)")
                                     : QStringLiteral(".%1").arg(info.suffix().toLower());
-            bodyText = tr("QuickView does not have a viewer for %1 files yet.").arg(ext);
+            bodyText = tr("QuickGlance does not have a viewer for %1 files yet.").arg(ext);
         }
         break;
     case Mode::Error:

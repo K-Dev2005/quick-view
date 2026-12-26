@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(QuickView
+project(QuickGlance
     VERSION 1.0.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
@@ -124,22 +124,22 @@ if(WIN32)
     list(APPEND QUICKVIEW_APP_SOURCES src/app/quickview.rc)
 endif()
 
-qt_add_executable(QuickView
+qt_add_executable(QuickGlance
     WIN32
     ${QUICKVIEW_APP_SOURCES}
 )
 
-target_link_libraries(QuickView PRIVATE
+target_link_libraries(QuickGlance PRIVATE
     quickview_core
 )
 
-set_target_properties(QuickView PROPERTIES
-    OUTPUT_NAME "QuickView"
+set_target_properties(QuickGlance PROPERTIES
+    OUTPUT_NAME "QuickGlance"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
 if(MSVC)
-    target_compile_options(QuickView PRIVATE
+    target_compile_options(QuickGlance PRIVATE
         /W4
         /permissive-
         /utf-8

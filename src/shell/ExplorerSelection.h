@@ -31,7 +31,7 @@ public:
     [[nodiscard]] static ForegroundContext classifyWindowClass(const QString& className);
     [[nodiscard]] static bool isTextInputWindowClass(const QString& className);
 
-    // Windows startup registry toggle (HKCU\...\Run\QuickView).
+    // Windows startup registry toggle (HKCU\...\Run\QuickGlance).
     [[nodiscard]] static bool isAutoStartEnabled();
     static bool setAutoStartEnabled(bool enabled, QString* errorOut = nullptr);
 };

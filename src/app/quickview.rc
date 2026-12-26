@@ -15,12 +15,12 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName",      "QuickView\0"
-            VALUE "FileDescription",  "QuickView — Fast File Preview & Light Editor\0"
+            VALUE "CompanyName",      "QuickGlance\0"
+            VALUE "FileDescription",  "QuickGlance — Fast File Preview & Light Editor\0"
             VALUE "FileVersion",      "1.0.0.0\0"
-            VALUE "InternalName",     "QuickView\0"
-            VALUE "OriginalFilename", "QuickView.exe\0"
-            VALUE "ProductName",      "QuickView\0"
+            VALUE "InternalName",     "QuickGlance\0"
+            VALUE "OriginalFilename", "QuickGlance.exe\0"
+            VALUE "ProductName",      "QuickGlance\0"
             VALUE "ProductVersion",   "1.0.0.0\0"
         END
     END

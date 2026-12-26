@@ -11,9 +11,9 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $releaseBin = Join-Path $repoRoot "build\Release\bin"
 $distRoot = Join-Path $repoRoot "dist"
-$stageDir = Join-Path $distRoot "QuickView"
+$stageDir = Join-Path $distRoot "QuickGlance"
 $windeployqt = Join-Path $QtPrefix "bin\windeployqt.exe"
-$issPath = Join-Path $repoRoot "installer\QuickView.iss"
+$issPath = Join-Path $repoRoot "installer\QuickGlance.iss"
 
 # Ensure icon exists
 $icoPath = Join-Path $repoRoot "src\app\quickview.ico"
@@ -36,8 +36,8 @@ if (-not $SkipBuild) {
     }
 }
 
-$exeSrc = Join-Path $releaseBin "QuickView.exe"
-if (-not (Test-Path $exeSrc)) { throw "QuickView.exe not found at $exeSrc" }
+$exeSrc = Join-Path $releaseBin "QuickGlance.exe"
+if (-not (Test-Path $exeSrc)) { throw "QuickGlance.exe not found at $exeSrc" }
 if (-not (Test-Path $windeployqt)) { throw "windeployqt.exe not found at $windeployqt" }
 
 Write-Host "Staging standalone bundle -> $stageDir" -ForegroundColor Cyan
@@ -61,7 +61,7 @@ Write-Host "Running windeployqt..." -ForegroundColor Cyan
     --no-opengl-sw `
     --compiler-runtime `
     --dir $stageDir `
-    (Join-Path $stageDir "QuickView.exe")
+    (Join-Path $stageDir "QuickGlance.exe")
 if ($LASTEXITCODE -ne 0) {
     throw "windeployqt failed with exit code $LASTEXITCODE"
 }
@@ -101,7 +101,7 @@ foreach ($sub in @("imageformats", "multimedia")) {
 
 # Verify critical files exist in staged bundle
 $required = @(
-    "QuickView.exe",
+    "QuickGlance.exe",
     "Qt6Core.dll",
     "Qt6Gui.dll",
     "Qt6Widgets.dll",
@@ -137,11 +137,11 @@ Write-Host "Running clean-PATH standalone smoke test..." -ForegroundColor Cyan
 $oldPath = $env:PATH
 try {
     $env:PATH = "C:\Windows\System32;C:\Windows"
-    $stagedExe = Join-Path $stageDir "QuickView.exe"
+    $stagedExe = Join-Path $stageDir "QuickGlance.exe"
     $proc = Start-Process -FilePath $stagedExe -PassThru
     Start-Sleep -Milliseconds 1500
     if ($proc.HasExited) {
-        throw "Standalone QuickView.exe exited prematurely with code $($proc.ExitCode)!"
+        throw "Standalone QuickGlance.exe exited prematurely with code $($proc.ExitCode)!"
     }
     $proc.Kill()
     $proc.WaitForExit()
@@ -178,7 +178,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
 }
 
-$installerExe = Join-Path $distRoot "QuickView-Setup-1.0.0-x64.exe"
+$installerExe = Join-Path $distRoot "QuickGlance-Setup-1.0.0-x64.exe"
 if (Test-Path $installerExe) {
     $instMb = [math]::Round(((Get-Item $installerExe).Length / 1MB), 1)
     Write-Host "Installer created: $installerExe ($instMb MB)" -ForegroundColor Green

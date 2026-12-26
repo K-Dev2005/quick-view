@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$installer = Join-Path $repoRoot "dist\QuickView-Setup-1.0.0-x64.exe"
+$installer = Join-Path $repoRoot "dist\QuickGlance-Setup-1.0.0-x64.exe"
 
 # 1. Build Release and run tests
 $buildArgs = @{ Config = "Release" }
@@ -19,9 +19,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "Build or tests failed."
 }
 
-# 2. Stop any running QuickView instance so packaging's clean-PATH smoke test won't forward & exit 0
-Write-Host "[2/4] Stopping running QuickView (if any) and packaging installer..." -ForegroundColor Cyan
-$running = Get-Process QuickView -ErrorAction SilentlyContinue
+# 2. Stop any running QuickGlance instance so packaging's clean-PATH smoke test won't forward & exit 0
+Write-Host "[2/4] Stopping running QuickGlance (if any) and packaging installer..." -ForegroundColor Cyan
+$running = Get-Process QuickGlance -ErrorAction SilentlyContinue
 if ($running) {
     $running | Stop-Process -Force
     Start-Sleep -Milliseconds 500
@@ -47,12 +47,12 @@ if ($proc.ExitCode -ne 0) {
 
 # 4. Relaunch quietly in the system tray
 $exeCandidates = @(
-    "$env:LOCALAPPDATA\Programs\QuickView\QuickView.exe",
-    "C:\Program Files\QuickView\QuickView.exe"
+    "$env:LOCALAPPDATA\Programs\QuickGlance\QuickGlance.exe",
+    "C:\Program Files\QuickGlance\QuickGlance.exe"
 )
 $installedExe = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $installedExe) {
-    throw "Could not locate installed QuickView.exe after upgrade."
+    throw "Could not locate installed QuickGlance.exe after upgrade."
 }
 
 if (-not $NoRelaunch) {
@@ -61,4 +61,4 @@ if (-not $NoRelaunch) {
     Start-Sleep -Milliseconds 900
 }
 
-Write-Host "QuickView updated cleanly: $installedExe" -ForegroundColor Green
+Write-Host "QuickGlance updated cleanly: $installedExe" -ForegroundColor Green

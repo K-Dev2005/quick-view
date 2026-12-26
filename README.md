@@ -1,4 +1,4 @@
-# QuickView
+# QuickGlance
 
 A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS **Preview** and **Quick Look**.
 
@@ -28,13 +28,13 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ## Installing & Using (End Users)
 
-Run **`dist\QuickView-Setup-1.0.0-x64.exe`**.
+Run **`dist\QuickGlance-Setup-1.0.0-x64.exe`**.
 
 - No Qt, Visual Studio, vcpkg, or developer tools are needed on the target PC (MSVC CRT, Qt 6, FFmpeg, and MuPDF dependencies are all bundled).
 - **Optional:** Install [LibreOffice](https://www.libreoffice.org) only if you want Word (`.doc`/`.docx`) or PowerPoint (`.ppt`/`.pptx`) previews. All other formats work without it.
 - During setup you can optionally:
-  - Add QuickView to File Explorer's **"Open with"** menu for all supported extensions (does not hijack your existing default apps).
-  - Start QuickView quietly in the system tray when Windows starts (`--tray`).
+  - Add QuickGlance to File Explorer's **"Open with"** menu for all supported extensions (does not hijack your existing default apps).
+  - Start QuickGlance quietly in the system tray when Windows starts (`--tray`).
   - Create a Desktop shortcut.
 
 ### Everyday Shortcuts
@@ -54,7 +54,7 @@ Run **`dist\QuickView-Setup-1.0.0-x64.exe`**.
 | Video | `Space`, `←`/`→`, `↑`/`↓`, `M`, `F`/`F11` | Play/pause, seek ±5 s, volume, mute, fullscreen |
 | Excel & CSV (`.xlsx`, `.csv`) | `Ctrl+C` | Copy selected cells as TSV |
 
-To change the global preview shortcut: right-click the **QuickView tray icon → Preview Shortcut…** (or **Help → Preview Shortcut…**).
+To change the global preview shortcut: right-click the **QuickGlance tray icon → Preview Shortcut…** (or **Help → Preview Shortcut…**).
 
 ---
 
@@ -83,7 +83,7 @@ scripts/
   package.ps1                           Stages bundle via windeployqt, smoke-tests, builds installer
   update.ps1                            One-command rebuild, test, in-place upgrade, and tray relaunch
 installer/
-  QuickView.iss                         Inno Setup 6 installer script
+  QuickGlance.iss                       Inno Setup 6 installer script
 tests/
   stage1_tests.cpp .. stage8_tests.cpp  Automated Qt Test verification suites
 ```
@@ -116,13 +116,13 @@ powershell -ExecutionPolicy Bypass -File scripts\update.ps1
 ```
 
 Outputs:
-- Executable: `build\Release\bin\QuickView.exe`
-- Standalone folder: `dist\QuickView\`
-- Installer: `dist\QuickView-Setup-1.0.0-x64.exe`
+- Executable: `build\Release\bin\QuickGlance.exe`
+- Standalone folder: `dist\QuickGlance\`
+- Installer: `dist\QuickGlance-Setup-1.0.0-x64.exe`
 
 ### Clean-PC Checklist
-- [ ] Run `QuickView-Setup-1.0.0-x64.exe` on a Windows 10/11 PC without Qt or Visual Studio.
-- [ ] Confirm **Open with** lists QuickView for PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, CSV, DOC, DOCX, PPT, PPTX.
-- [ ] Double-click a file set to open with QuickView and confirm it opens cleanly (and a second double-click reuses the running instance).
-- [ ] With QuickView in the tray, press `Ctrl+Space` on a selected file in Explorer (including a secondary tab) and on the Desktop; verify `Esc` / hotkey closes it and renaming (`F2`) ignores it.
+- [ ] Run `QuickGlance-Setup-1.0.0-x64.exe` on a Windows 10/11 PC without Qt or Visual Studio.
+- [ ] Confirm **Open with** lists QuickGlance for PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, CSV, DOC, DOCX, PPT, PPTX.
+- [ ] Double-click a file set to open with QuickGlance and confirm it opens cleanly (and a second double-click reuses the running instance).
+- [ ] With QuickGlance in the tray, press `Ctrl+Space` on a selected file in Explorer (including a secondary tab) and on the Desktop; verify `Esc` / hotkey closes it and renaming (`F2`) ignores it.
 - [ ] Open a `.pptx` without LibreOffice installed and confirm the helpful missing-LibreOffice message appears.

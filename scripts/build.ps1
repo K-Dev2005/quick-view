@@ -45,7 +45,7 @@ $vcpkgTriplet = Split-Path -Leaf $VcpkgInstalled
 $qtBin = Join-Path $QtPrefix "bin"
 $vcpkgBin = if ($Config -eq "Debug") { Join-Path $VcpkgInstalled "debug\bin" } else { Join-Path $VcpkgInstalled "bin" }
 $prefixPaths = "$QtPrefix;$VcpkgInstalled"
-$tempBat = Join-Path $env:TEMP ("quickview_build_" + [guid]::NewGuid().ToString("N") + ".cmd")
+$tempBat = Join-Path $env:TEMP ("quickglance_build_" + [guid]::NewGuid().ToString("N") + ".cmd")
 try {
     $batLines = @(
         "@echo off",
@@ -67,7 +67,7 @@ try {
         exit $LASTEXITCODE
     }
 
-    # Copy vcpkg runtime DLLs next to QuickView.exe so it runs without extra PATH setup for MuPDF deps.
+    # Copy vcpkg runtime DLLs next to QuickGlance.exe so it runs without extra PATH setup for MuPDF deps.
     $outBin = Join-Path $buildDir "bin"
     if (Test-Path $vcpkgBin) {
         Copy-Item -Path (Join-Path $vcpkgBin "*.dll") -Destination $outBin -Force
@@ -76,4 +76,4 @@ try {
     if (Test-Path $tempBat) { Remove-Item -Force $tempBat -ErrorAction SilentlyContinue }
 }
 
-Write-Host "Build succeeded: $(Join-Path $buildDir 'bin\QuickView.exe')" -ForegroundColor Green
+Write-Host "Build succeeded: $(Join-Path $buildDir 'bin\QuickGlance.exe')" -ForegroundColor Green

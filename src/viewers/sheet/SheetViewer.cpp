@@ -361,7 +361,7 @@ WorkbookData SheetViewer::loadWorkbookBlocking(const QString& filePath) {
     if (magic == kOleMagic) {
         out.errorMessage = QObject::tr(
             "This file appears to be password-protected or saved in an older binary Excel format (.xls). "
-            "QuickView supports unencrypted .xlsx spreadsheets."
+            "QuickGlance supports unencrypted .xlsx spreadsheets."
         );
         return out;
     }

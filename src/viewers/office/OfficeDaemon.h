@@ -20,7 +20,7 @@ struct CacheEntry {
 
 /**
  * Keeps a single warm headless LibreOffice UNO daemon + bundled Python bridge
- * alive for the lifetime of the QuickView process so .doc/.docx/.ppt/.pptx
+ * alive for the lifetime of the QuickGlance process so .doc/.docx/.ppt/.pptx
  * previews convert in ~350 ms instead of ~6,000 ms cold-start.
  *
  * Also maintains a bounded per-session LRU PDF cache (strictly inside a
@@ -108,7 +108,7 @@ private:
     QString m_activeSofficePath;
     int m_unoPort = 0;
 
-    // Win32 Job Object handle (void*) so soffice.bin cannot outlive QuickView even on hard crash.
+    // Win32 Job Object handle (void*) so soffice.bin cannot outlive QuickGlance even on hard crash.
     void* m_jobObject = nullptr;
 
     QProcess* m_sofficeProc = nullptr;

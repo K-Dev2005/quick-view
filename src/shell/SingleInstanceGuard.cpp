@@ -37,7 +37,7 @@ QString SingleInstanceGuard::defaultServerName() {
     if (safe.isEmpty()) {
         safe = QStringLiteral("user");
     }
-    return QStringLiteral("QuickView_SingleInstance_%1").arg(safe);
+    return QStringLiteral("QuickGlance_SingleInstance_%1").arg(safe);
 }
 
 bool SingleInstanceGuard::tryStartPrimary(const QString& fileToOpen) {
