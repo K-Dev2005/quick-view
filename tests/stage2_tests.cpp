@@ -111,15 +111,19 @@ private slots:
         QCOMPARE(info.pageCount, 3);
         QCOMPARE(info.pageSizesPt.size(), 3);
 
-        worker.renderPage(1, 0, 1.0, 1.0, false, worker.currentRenderGeneration());
+        worker.renderPage(1, 0, 0, 1.0, 1.0, false, worker.currentRenderGeneration());
         QCOMPARE(renderSpy.count(), 1);
         const auto rendered = renderSpy.first().at(0).value<QuickView::Pdf::RenderedPage>();
         QVERIFY(!rendered.image.isNull());
         QVERIFY(rendered.image.width() > 500);
         QVERIFY(rendered.image.height() > 700);
 
+        QVector<QuickView::Pdf::PageSlot> pageSlots;
+        for (int i = 0; i < info.pageCount; ++i) {
+            pageSlots.append(QuickView::Pdf::PageSlot{i + 1, 0, i, info.pageSizesPt[i]});
+        }
         const uint64_t searchId = worker.beginNewSearch();
-        worker.searchText(searchId, QStringLiteral("SearchTarget"));
+        worker.searchText(searchId, QStringLiteral("SearchTarget"), pageSlots);
         QCOMPARE(searchSpy.count(), 1);
         const auto search = searchSpy.first().at(0).value<QuickView::Pdf::SearchResult>();
         QVERIFY(!search.cancelled);

@@ -11,16 +11,16 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ## Current Status
 
-**Stage 3 — Image Viewer & Light Editing**
-- Supports **JPG, JPEG, PNG, WEBP, BMP, TIF, TIFF** via Qt Image Formats plugins with off-thread decoding (`QThreadPool`) and EXIF orientation auto-transform.
-- Smooth zooming (`Ctrl++`, `Ctrl+-`, `Ctrl+MouseWheel`, Fit to Window `Ctrl+0`, 1:1 `Ctrl+1`), click-drag panning when zoomed in, crisp pixel rendering above 200%, and transparency checkerboard background.
-- Light editing with **full Undo/Redo** (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`):
-  - **Rotate 90° left/right** (`Ctrl+L` / `Ctrl+R`, lossless zero-copy command)
-  - **Interactive crop** with dimmed overlay, rule-of-thirds guides, 8 resize handles, move, fresh selection draw, and live dimension badge (`Enter` to apply, `Esc` to cancel)
-  - **Resize dialog** with aspect-ratio lock and scale presets (25%–200%)
-  - **Convert / Export…** dialog for PNG, JPEG, WebP, BMP, and TIFF with quality slider and alpha-to-white flattening notice (leaves the original file untouched)
-- Safe saving wired into `MainWindow` (`Ctrl+S` / `Ctrl+Shift+S`): atomic writes via `QSaveFile`, explicit overwrite confirmation prompt before touching the original file, and unsaved-changes prompt on close/switch.
-- Full **Stage 2 PDF viewing** (MuPDF 1.28.7) also active.
+**Stage 4 — PDF Editing & Undo/Redo**
+- Virtual non-destructive edit model over read-only source PDFs (`PageSlot` + `PdfAnnotation` keyed by `pageUid`), with full **Undo/Redo** (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`).
+- **Annotations:**
+  - **Highlight** — drag over any page area to add translucent yellow highlights (exported as real `PDF_ANNOT_HIGHLIGHT` annotations).
+  - **Text Notes** — click to place a sticky note, double-click or right-click to edit/delete, hover to read (exported as real `PDF_ANNOT_TEXT`).
+  - **Image Signature** — pick any PNG/JPG/WebP/BMP/TIFF image, click to place, drag to move, drag corners to resize with aspect ratio lock (exported via `PDF_ANNOT_STAMP` + `pdf_set_annot_stamp_image`).
+- **Page management:** reorder pages via **Page ↑ / Page ↓** or **drag-and-drop thumbnails**, **Delete Page** (protects the last remaining page), and **Merge PDF…** (inserts pages from another PDF after the current page).
+- **Safe atomic saving:** exports via MuPDF `pdf_graft_mapped_page` to a sibling temp file and replaces atomically with `MoveFileExW` (releasing Windows file locks on confirmed in-place overwrite and rolling back cleanly on failure).
+- Includes `PdfViewer::setReadOnlyMode(bool)` so Stage 7 PowerPoint previews stay strictly view-only.
+- **Stage 3 Image viewing & editing** also active.
 
 ---
 
@@ -91,7 +91,7 @@ Ways to open a file:
 1. [x] Project setup and main window with file opening
 2. [x] PDF viewing (MuPDF)
 3. [x] Images (view, rotate, crop, resize, convert)
-4. [ ] PDF editing and undo/redo
+4. [x] PDF editing and undo/redo
 5. [ ] Video playback (Qt Multimedia)
 6. [ ] Excel `.xlsx` read-only viewer (QXlsx)
 7. [ ] PowerPoint read-only preview (headless LibreOffice)

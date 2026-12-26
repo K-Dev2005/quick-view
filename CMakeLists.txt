@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.3.0
+    VERSION 0.4.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -31,6 +31,7 @@ add_library(quickview_core STATIC
     src/viewers/ViewerRegistry.h
     src/viewers/ViewerRegistry.cpp
     src/viewers/pdf/PdfTypes.h
+    src/viewers/pdf/PdfCommands.h
     src/viewers/pdf/PdfDocumentWorker.h
     src/viewers/pdf/PdfDocumentWorker.cpp
     src/viewers/pdf/PdfThumbnailModel.h

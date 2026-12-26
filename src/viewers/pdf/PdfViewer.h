@@ -4,9 +4,12 @@
 #include "viewers/pdf/PdfTypes.h"
 #include "viewers/pdf/PdfView.h"
 
+#include <QByteArray>
+#include <QImage>
+#include <QSet>
 #include <QThread>
+#include <QUndoStack>
 #include <QVector>
-#include <atomic>
 #include <cstdint>
 
 class QLabel;
@@ -38,21 +41,46 @@ public:
     [[nodiscard]] LoadResult openFile(const QString& filePath) override;
     void closeFile() override;
     [[nodiscard]] QString currentFilePath() const override { return m_currentFilePath; }
+
+    [[nodiscard]] bool isReadOnly() const override { return m_readOnlyMode || m_pages.isEmpty(); }
+    [[nodiscard]] bool isModified() const override { return !m_undoStack.isClean(); }
+    [[nodiscard]] bool saveFile() override;
+    [[nodiscard]] bool saveFileAs(const QString& destinationPath) override;
+    [[nodiscard]] QString saveFileFilter() const override;
+    [[nodiscard]] QString lastError() const override { return m_lastError; }
+
+    [[nodiscard]] QUndoStack* undoStack() const override { return const_cast<QUndoStack*>(&m_undoStack); }
     [[nodiscard]] QWidget* toolbarWidget() override { return m_toolbar; }
     bool handleEscape() override;
 
-    // Helpers for programmatic control and tests
-    [[nodiscard]] int pageCount() const { return m_pageCount; }
+    // Stage 7 (PowerPoint temp PDF) calls this to keep converted presentations strictly view-only.
+    void setReadOnlyMode(bool readOnly);
+    [[nodiscard]] bool isReadOnlyMode() const { return m_readOnlyMode; }
+
+    // Programmatic editing & test helpers
+    [[nodiscard]] int pageCount() const { return static_cast<int>(m_pages.size()); }
     [[nodiscard]] int currentPage() const { return m_pdfView ? m_pdfView->currentPage() : 0; }
     [[nodiscard]] double zoom() const { return m_pdfView ? m_pdfView->zoom() : 1.0; }
     [[nodiscard]] int searchMatchCount() const { return static_cast<int>(m_searchMatches.size()); }
+    [[nodiscard]] int annotationCount() const { return static_cast<int>(m_annotations.size()); }
+    [[nodiscard]] QVector<PageSlot> pageSlots() const { return m_pages; }
+    [[nodiscard]] QVector<PdfAnnotation> annotations() const { return m_annotations; }
+
     void setSearchQuery(const QString& query);
     void goToPage(int pageIndex);
+
+    void addHighlight(int pageUid, const QRectF& rectPt, const QColor& color = QColor(255, 235, 59));
+    void addTextNote(int pageUid, const QPointF& posPt, const QString& text);
+    void addSignature(int pageUid, const QPointF& centerPt, const QImage& image, double targetWidthPt = 160.0);
+    void movePage(int fromIndex, int toIndex);
+    void deletePage(int pageIndex);
+    void mergePdfFromPath(const QString& filePath);
 
 private slots:
     void onDocumentOpened(const QString& filePath, const QuickView::Pdf::DocumentInfo& info);
     void onPasswordRequired(const QString& filePath, bool wrongPassword);
     void onOpenFailed(const QString& filePath, const QString& errorMessage);
+    void onMergeSourceOpened(const QuickView::Pdf::MergedSourceInfo& info);
     void onPageRendered(const QuickView::Pdf::RenderedPage& rendered);
     void onSearchFinished(const QuickView::Pdf::SearchResult& result);
 
@@ -62,21 +90,53 @@ private slots:
     void findPrevious();
     void unlockWithPassword();
 
+    void selectTool(EditTool tool);
+    void chooseSignatureImage();
+    void moveCurrentPageUp();
+    void moveCurrentPageDown();
+    void deleteCurrentPage();
+    void mergePdfDialog();
+
 private:
     void buildUi();
     void buildToolbar();
+    void buildEditBar();
     void buildSearchBar();
     void startWorkerThread();
     void stopWorkerThread();
-    void requestRender(int pageIndex, double zoom, double dpr, bool isThumbnail);
+    void requestRender(int sourceDocId, int sourcePageIndex, double zoom, double dpr, bool isThumbnail);
     void triggerSearch();
     void updateSearchCountLabel();
     void updatePageControls(int pageIndex);
     void updateZoomLabel(double zoom, ZoomMode mode);
+    void updateEditControlsState();
+    void syncViewsFromState(bool resetScroll = false);
     void showErrorState(const QString& title, const QString& message);
+    void applyPagesFromInfo(const DocumentInfo& info);
+    bool performExport(const QString& destinationPath);
+
+    // State mutations invoked strictly by QUndoCommands
+    void insertAnnotationRaw(const PdfAnnotation& annot);
+    void removeAnnotationRaw(int annotationId);
+    void replaceAnnotationRaw(const PdfAnnotation& annot);
+    void movePageRaw(int fromIndex, int toIndex);
+    void insertPageSlotsRaw(int index, const QVector<PageSlot>& pageSlots);
+    void removePageSlotsRaw(int index, int count);
 
     QString m_currentFilePath;
-    int m_pageCount = 0;
+    QString m_lastError;
+    QSet<QString> m_openSourcePaths;
+    bool m_readOnlyMode = false;
+
+    QVector<PageSlot> m_pages;
+    QVector<PdfAnnotation> m_annotations;
+    int m_nextPageUid = 1;
+    int m_nextAnnotId = 1;
+    QUndoStack m_undoStack;
+
+    // Pending signature image when EditTool::PlaceSignature is active
+    QImage m_pendingSignatureImg;
+    QByteArray m_pendingSignaturePng;
 
     QThread* m_workerThread = nullptr;
     PdfDocumentWorker* m_worker = nullptr;
@@ -95,6 +155,16 @@ private:
     QToolButton* m_fitWidthBtn = nullptr;
     QToolButton* m_fitPageBtn = nullptr;
     QToolButton* m_searchToggleBtn = nullptr;
+
+    QWidget* m_editBar = nullptr;
+    QToolButton* m_toolHandBtn = nullptr;
+    QToolButton* m_toolHighlightBtn = nullptr;
+    QToolButton* m_toolNoteBtn = nullptr;
+    QToolButton* m_toolSignBtn = nullptr;
+    QToolButton* m_movePageUpBtn = nullptr;
+    QToolButton* m_movePageDownBtn = nullptr;
+    QToolButton* m_deletePageBtn = nullptr;
+    QToolButton* m_mergePdfBtn = nullptr;
 
     QWidget* m_searchBar = nullptr;
     QLineEdit* m_searchInput = nullptr;
