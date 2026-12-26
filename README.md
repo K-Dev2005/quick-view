@@ -6,7 +6,7 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 - **Light editing with Undo/Redo:**
   - **PDF:** highlight, sticky text notes, image signature placement/move/resize, reorder pages (buttons or drag-and-drop thumbnails), delete pages, merge PDFs.
   - **Images:** zoom, rotate 90° left/right, interactive crop, resize with aspect lock, format conversion (PNG/JPEG/WebP/BMP/TIFF).
-- **Explorer preview:** system tray icon, single instance, optional start with Windows, configurable global shortcut (**`Ctrl+Shift+Space`**) across multiple Explorer windows, Windows 11 tabs, and the Desktop — ignores renaming/typing in text boxes.
+- **Explorer preview:** system tray icon, single instance, optional start with Windows, configurable global shortcut (**`Ctrl+Space`**) across multiple Explorer windows, Windows 11 tabs, and the Desktop — ignores renaming/typing in text boxes.
 - **Safety & privacy:** never overwrites an original file without asking, atomic saves, off-thread rendering/loading/conversion, temp files deleted immediately after use, full Unicode filename support, zero telemetry, 100% offline.
 
 ---
@@ -40,7 +40,7 @@ Run **`dist\QuickView-Setup-1.0.0-x64.exe`**.
 
 | Context | Shortcut | Action |
 | :--- | :--- | :--- |
-| Global (Explorer / Desktop) | `Ctrl+Shift+Space` *(configurable)* | Open/close instant preview for selected file |
+| Global (Explorer / Desktop) | `Ctrl+Space` *(configurable)* | Open/close instant preview for selected file |
 | Preview window | `Esc` | Close inner mode (search/crop/fullscreen) or hide preview |
 | General | `Ctrl+O` / `Ctrl+W` | Open file / Close file |
 | Editing (PDF & Images) | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) | Undo / Redo |
@@ -119,5 +119,5 @@ Outputs:
 - [ ] Run `QuickView-Setup-1.0.0-x64.exe` on a Windows 10/11 PC without Qt or Visual Studio.
 - [ ] Confirm **Open with** lists QuickView for PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, PPT, PPTX.
 - [ ] Double-click a file set to open with QuickView and confirm it opens cleanly (and a second double-click reuses the running instance).
-- [ ] With QuickView in the tray, press `Ctrl+Shift+Space` on a selected file in Explorer (including a secondary tab) and on the Desktop; verify `Esc` / hotkey closes it and renaming (`F2`) ignores it.
+- [ ] With QuickView in the tray, press `Ctrl+Space` on a selected file in Explorer (including a secondary tab) and on the Desktop; verify `Esc` / hotkey closes it and renaming (`F2`) ignores it.
 - [ ] Open a `.pptx` without LibreOffice installed and confirm the helpful missing-LibreOffice message appears.

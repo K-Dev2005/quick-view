@@ -62,7 +62,7 @@ private slots:
 #ifdef Q_OS_WIN
         QCOMPARE(defSpec.virtualKey, static_cast<uint32_t>(VK_SPACE));
         QVERIFY(defSpec.modifiers & MOD_CONTROL);
-        QVERIFY(defSpec.modifiers & MOD_SHIFT);
+        QVERIFY(!(defSpec.modifiers & MOD_SHIFT));
         QVERIFY(defSpec.modifiers & MOD_NOREPEAT);
 #endif
 

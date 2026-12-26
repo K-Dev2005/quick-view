@@ -84,14 +84,14 @@ GlobalHotkey::~GlobalHotkey() {
 }
 
 QKeySequence GlobalHotkey::defaultShortcut() {
-    return QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Space);
+    return QKeySequence(Qt::CTRL | Qt::Key_Space);
 }
 
 NativeHotkeySpec GlobalHotkey::toNativeSpec(const QKeySequence& sequence, QString* errorOut) {
     NativeHotkeySpec spec;
     if (sequence.isEmpty() || sequence.count() != 1) {
         if (errorOut) {
-            *errorOut = QObject::tr("Please choose a single key combination (for example, Ctrl+Shift+Space).");
+            *errorOut = QObject::tr("Please choose a single key combination (for example, Ctrl+Space).");
         }
         return spec;
     }

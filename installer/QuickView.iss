@@ -33,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autostart"; Description: "Start QuickView in the system tray when Windows starts (enables instant Ctrl+Shift+Space preview)"; GroupDescription: "Explorer Preview:"
+Name: "autostart"; Description: "Start QuickView in the system tray when Windows starts (enables instant Ctrl+Space preview)"; GroupDescription: "Explorer Preview:"
 Name: "openwith"; Description: "Add QuickView to Explorer's ""Open with"" menu for PDF, images, videos, Excel, and PowerPoint"; GroupDescription: "File Integration:"
 
 [Files]
