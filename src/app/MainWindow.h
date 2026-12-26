@@ -3,10 +3,12 @@
 #include "viewers/ViewerRegistry.h"
 
 #include <QMainWindow>
+#include <QMetaObject>
 #include <QStringList>
 #include <memory>
 
 class QAction;
+class QCloseEvent;
 class QDragEnterEvent;
 class QDropEvent;
 class QLabel;
@@ -37,9 +39,14 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
 private slots:
     void openFileDialog();
+    bool saveCurrentFile();
+    bool saveCurrentFileAs();
+    void undo();
+    void redo();
     void showSupportedFormats();
     void showAboutDialog();
     void clearRecentFiles();
@@ -53,18 +60,27 @@ private:
     void loadRecentFiles();
     void saveRecentFiles() const;
     void setActiveViewer(std::unique_ptr<IViewer> viewer);
+    void disconnectUndoStack();
+    void connectUndoStack();
+    void updateEditActions();
     void updateWindowTitle();
+    bool confirmDiscardChangesIfNeeded();
 
     ViewerRegistry m_registry;
 
     QStackedWidget* m_stack = nullptr;
     QWidget* m_welcomePage = nullptr;
-    QWidget* m_viewerContainer = nullptr;
     QToolBar* m_mainToolBar = nullptr;
+    QAction* m_saveAction = nullptr;
+    QAction* m_saveAsAction = nullptr;
     QAction* m_closeFileAction = nullptr;
+    QAction* m_undoAction = nullptr;
+    QAction* m_redoAction = nullptr;
     QAction* m_viewerToolbarAction = nullptr;
     QMenu* m_recentMenu = nullptr;
     QLabel* m_statusLabel = nullptr;
+
+    QList<QMetaObject::Connection> m_undoConnections;
 
     std::unique_ptr<IViewer> m_currentViewer;
     QString m_currentFilePath;

@@ -6,6 +6,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCloseEvent>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -27,6 +28,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QToolBar>
+#include <QUndoStack>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -36,16 +38,18 @@ MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent) {
     setAcceptDrops(true);
     setMinimumSize(640, 440);
-    resize(1040, 720);
+    resize(1080, 740);
 
     loadRecentFiles();
     setupUi();
     setupMenusAndToolbar();
     applyCleanTheme();
+    updateEditActions();
     updateWindowTitle();
 }
 
 MainWindow::~MainWindow() {
+    disconnectUndoStack();
     if (m_currentViewer) {
         m_currentViewer->closeFile();
         m_currentViewer.reset();
@@ -105,7 +109,7 @@ void MainWindow::setupUi() {
     cardLayout->addSpacing(8);
     cardLayout->addWidget(formats);
 
-    auto* hint = new QLabel(tr("Shortcut: Ctrl+O to open  •  Ctrl+W to close"), card);
+    auto* hint = new QLabel(tr("Shortcut: Ctrl+O to open  •  Ctrl+S to save  •  Ctrl+W to close"), card);
     hint->setObjectName(QStringLiteral("welcomeHint"));
     hint->setAlignment(Qt::AlignCenter);
     cardLayout->addWidget(hint);
@@ -136,6 +140,18 @@ void MainWindow::setupMenusAndToolbar() {
     m_recentMenu = fileMenu->addMenu(tr("Open &Recent"));
     rebuildRecentMenu();
 
+    fileMenu->addSeparator();
+
+    m_saveAction = fileMenu->addAction(tr("&Save"), this, &MainWindow::saveCurrentFile);
+    m_saveAction->setShortcut(QKeySequence::Save);
+    m_saveAction->setEnabled(false);
+
+    m_saveAsAction = fileMenu->addAction(tr("Save &As…"), this, &MainWindow::saveCurrentFileAs);
+    m_saveAsAction->setShortcut(QKeySequence::SaveAs);
+    m_saveAsAction->setEnabled(false);
+
+    fileMenu->addSeparator();
+
     m_closeFileAction = fileMenu->addAction(tr("&Close File"), this, &MainWindow::closeCurrentFile);
     m_closeFileAction->setShortcut(QKeySequence::Close);
     m_closeFileAction->setEnabled(false);
@@ -143,6 +159,16 @@ void MainWindow::setupMenusAndToolbar() {
     fileMenu->addSeparator();
     auto* exitAction = fileMenu->addAction(tr("E&xit"), this, &QWidget::close);
     exitAction->setShortcut(QKeySequence::Quit);
+
+    // Edit menu
+    auto* editMenu = menuBar()->addMenu(tr("&Edit"));
+    m_undoAction = editMenu->addAction(tr("&Undo"), this, &MainWindow::undo);
+    m_undoAction->setShortcut(QKeySequence::Undo);
+    m_undoAction->setEnabled(false);
+
+    m_redoAction = editMenu->addAction(tr("&Redo"), this, &MainWindow::redo);
+    m_redoAction->setShortcuts({QKeySequence::Redo, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z)});
+    m_redoAction->setEnabled(false);
 
     // Help menu
     auto* helpMenu = menuBar()->addMenu(tr("&Help"));
@@ -159,6 +185,7 @@ void MainWindow::setupMenusAndToolbar() {
     auto* toolbarOpen = m_mainToolBar->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),
                                                  tr("Open"), this, &MainWindow::openFileDialog);
     toolbarOpen->setToolTip(tr("Open a file (Ctrl+O)"));
+    m_mainToolBar->addAction(m_saveAction);
     m_mainToolBar->addAction(m_closeFileAction);
 }
 
@@ -259,15 +286,53 @@ void MainWindow::applyCleanTheme() {
     setStyleSheet(qss);
 }
 
+bool MainWindow::confirmDiscardChangesIfNeeded() {
+    if (!m_currentViewer || !m_currentViewer->isModified()) {
+        return true;
+    }
+
+    const QString fileName = QFileInfo(m_currentFilePath).fileName();
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Warning);
+    box.setWindowTitle(tr("Unsaved Changes"));
+    box.setText(tr("Do you want to save your changes to \"%1\"?").arg(fileName));
+    box.setInformativeText(tr("Your original file has not been modified yet."));
+
+    QPushButton* saveBtn = box.addButton(tr("Save"), QMessageBox::AcceptRole);
+    QPushButton* saveAsBtn = box.addButton(tr("Save As Copy…"), QMessageBox::ActionRole);
+    QPushButton* discardBtn = box.addButton(tr("Discard"), QMessageBox::DestructiveRole);
+    QPushButton* cancelBtn = box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(saveBtn);
+    box.exec();
+
+    QAbstractButton* clicked = box.clickedButton();
+    if (clicked == cancelBtn || !clicked) {
+        return false;
+    }
+    if (clicked == discardBtn) {
+        return true;
+    }
+    if (clicked == saveBtn) {
+        return saveCurrentFile();
+    }
+    if (clicked == saveAsBtn) {
+        return saveCurrentFileAs();
+    }
+    return false;
+}
+
 bool MainWindow::openFile(const QString& filePath) {
     if (filePath.trimmed().isEmpty()) {
+        return false;
+    }
+
+    if (!confirmDiscardChangesIfNeeded()) {
         return false;
     }
 
     const QFileInfo info(filePath);
     const QString absolutePath = info.absoluteFilePath();
 
-    // Check existence / directory / readability first for crisp error reporting.
     if (!info.exists()) {
         auto viewer = m_registry.createErrorViewer(m_stack);
         auto* errorViewer = static_cast<StatusViewer*>(viewer.get());
@@ -315,11 +380,18 @@ bool MainWindow::openFile(const QString& filePath) {
     if (!isUnsupported) {
         addRecentFile(absolutePath);
     }
+    updateEditActions();
     updateWindowTitle();
     return true;
 }
 
 void MainWindow::closeCurrentFile() {
+    if (!confirmDiscardChangesIfNeeded()) {
+        return;
+    }
+
+    disconnectUndoStack();
+
     if (m_viewerToolbarAction) {
         m_mainToolBar->removeAction(m_viewerToolbarAction);
         m_viewerToolbarAction = nullptr;
@@ -334,11 +406,14 @@ void MainWindow::closeCurrentFile() {
     m_currentFilePath.clear();
     m_stack->setCurrentWidget(m_welcomePage);
     m_closeFileAction->setEnabled(false);
+    updateEditActions();
     m_statusLabel->setText(tr("Ready"));
     updateWindowTitle();
 }
 
 void MainWindow::setActiveViewer(std::unique_ptr<IViewer> viewer) {
+    disconnectUndoStack();
+
     if (m_viewerToolbarAction) {
         m_mainToolBar->removeAction(m_viewerToolbarAction);
         m_viewerToolbarAction = nullptr;
@@ -354,7 +429,16 @@ void MainWindow::setActiveViewer(std::unique_ptr<IViewer> viewer) {
     connect(m_currentViewer.get(), &IViewer::statusMessageChanged,
             this, [this](const QString& msg) { m_statusLabel->setText(msg); });
     connect(m_currentViewer.get(), &IViewer::modificationChanged,
-            this, [this](bool) { updateWindowTitle(); });
+            this, [this](bool) {
+                updateEditActions();
+                updateWindowTitle();
+            });
+    connect(m_currentViewer.get(), &IViewer::filePathChanged,
+            this, [this](const QString& newPath) {
+                m_currentFilePath = newPath;
+                addRecentFile(newPath);
+                updateWindowTitle();
+            });
 
     m_stack->addWidget(m_currentViewer.get());
     m_stack->setCurrentWidget(m_currentViewer.get());
@@ -364,6 +448,138 @@ void MainWindow::setActiveViewer(std::unique_ptr<IViewer> viewer) {
     }
 
     m_closeFileAction->setEnabled(true);
+    connectUndoStack();
+    updateEditActions();
+}
+
+void MainWindow::disconnectUndoStack() {
+    for (const auto& conn : m_undoConnections) {
+        QObject::disconnect(conn);
+    }
+    m_undoConnections.clear();
+}
+
+void MainWindow::connectUndoStack() {
+    if (!m_currentViewer) {
+        return;
+    }
+    QUndoStack* stack = m_currentViewer->undoStack();
+    if (!stack) {
+        return;
+    }
+
+    m_undoConnections.append(connect(stack, &QUndoStack::canUndoChanged, this, [this](bool) { updateEditActions(); }));
+    m_undoConnections.append(connect(stack, &QUndoStack::canRedoChanged, this, [this](bool) { updateEditActions(); }));
+    m_undoConnections.append(connect(stack, &QUndoStack::undoTextChanged, this, [this](const QString&) { updateEditActions(); }));
+    m_undoConnections.append(connect(stack, &QUndoStack::redoTextChanged, this, [this](const QString&) { updateEditActions(); }));
+}
+
+void MainWindow::updateEditActions() {
+    const bool hasViewer = m_currentViewer != nullptr;
+    const bool writable = hasViewer && !m_currentViewer->isReadOnly();
+    const bool modified = hasViewer && m_currentViewer->isModified();
+
+    m_saveAction->setEnabled(writable && modified);
+    m_saveAsAction->setEnabled(writable);
+
+    QUndoStack* stack = hasViewer ? m_currentViewer->undoStack() : nullptr;
+    if (stack) {
+        m_undoAction->setEnabled(stack->canUndo());
+        const QString undoTxt = stack->undoText();
+        m_undoAction->setText(undoTxt.isEmpty() ? tr("&Undo") : tr("&Undo %1").arg(undoTxt));
+
+        m_redoAction->setEnabled(stack->canRedo());
+        const QString redoTxt = stack->redoText();
+        m_redoAction->setText(redoTxt.isEmpty() ? tr("&Redo") : tr("&Redo %1").arg(redoTxt));
+    } else {
+        m_undoAction->setEnabled(false);
+        m_undoAction->setText(tr("&Undo"));
+        m_redoAction->setEnabled(false);
+        m_redoAction->setText(tr("&Redo"));
+    }
+}
+
+bool MainWindow::saveCurrentFile() {
+    if (!m_currentViewer || m_currentViewer->isReadOnly() || !m_currentViewer->isModified()) {
+        return false;
+    }
+
+    const QFileInfo info(m_currentFilePath);
+    if (info.exists()) {
+        QMessageBox confirm(this);
+        confirm.setIcon(QMessageBox::Question);
+        confirm.setWindowTitle(tr("Overwrite Original File?"));
+        confirm.setText(tr("Do you want to overwrite \"%1\"?").arg(info.fileName()));
+        confirm.setInformativeText(tr("QuickView never overwrites your original file without asking."));
+
+        QPushButton* overwriteBtn = confirm.addButton(tr("Overwrite Original"), QMessageBox::DestructiveRole);
+        QPushButton* saveAsCopyBtn = confirm.addButton(tr("Save As Copy…"), QMessageBox::AcceptRole);
+        QPushButton* cancelBtn = confirm.addButton(QMessageBox::Cancel);
+        confirm.setDefaultButton(saveAsCopyBtn);
+        confirm.exec();
+
+        if (confirm.clickedButton() == cancelBtn || !confirm.clickedButton()) {
+            return false;
+        }
+        if (confirm.clickedButton() == saveAsCopyBtn) {
+            return saveCurrentFileAs();
+        }
+        if (confirm.clickedButton() != overwriteBtn) {
+            return false;
+        }
+    }
+
+    if (!m_currentViewer->saveFile()) {
+        const QString err = m_currentViewer->lastError();
+        QMessageBox::critical(this, tr("Save Failed"),
+                              err.isEmpty() ? tr("Could not save changes to the file.") : err);
+        return false;
+    }
+
+    updateEditActions();
+    updateWindowTitle();
+    return true;
+}
+
+bool MainWindow::saveCurrentFileAs() {
+    if (!m_currentViewer || m_currentViewer->isReadOnly()) {
+        return false;
+    }
+
+    const QFileInfo info(m_currentFilePath);
+    const QString suggestedName = info.completeBaseName() + QStringLiteral("_edited.") + info.suffix();
+    const QString defaultPath = QDir(info.absolutePath()).filePath(suggestedName);
+    const QString filter = m_currentViewer->saveFileFilter().isEmpty()
+                               ? tr("All Files (*.*)")
+                               : m_currentViewer->saveFileFilter();
+
+    const QString destPath = QFileDialog::getSaveFileName(this, tr("Save As"), defaultPath, filter);
+    if (destPath.isEmpty()) {
+        return false;
+    }
+
+    if (!m_currentViewer->saveFileAs(destPath)) {
+        const QString err = m_currentViewer->lastError();
+        QMessageBox::critical(this, tr("Save Failed"),
+                              err.isEmpty() ? tr("Could not save the file.") : err);
+        return false;
+    }
+
+    updateEditActions();
+    updateWindowTitle();
+    return true;
+}
+
+void MainWindow::undo() {
+    if (m_currentViewer && m_currentViewer->undoStack()) {
+        m_currentViewer->undoStack()->undo();
+    }
+}
+
+void MainWindow::redo() {
+    if (m_currentViewer && m_currentViewer->undoStack()) {
+        m_currentViewer->undoStack()->redo();
+    }
 }
 
 void MainWindow::updateWindowTitle() {
@@ -416,6 +632,14 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
     QMainWindow::keyPressEvent(event);
 }
 
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (!confirmDiscardChangesIfNeeded()) {
+        event->ignore();
+        return;
+    }
+    QMainWindow::closeEvent(event);
+}
+
 void MainWindow::openFileDialog() {
     const QString startDir = m_lastOpenDirectory.isEmpty() ? QDir::homePath() : m_lastOpenDirectory;
     const QString path = QFileDialog::getOpenFileName(
@@ -441,8 +665,7 @@ void MainWindow::showSupportedFormats() {
     QMessageBox::information(
         this,
         tr("Supported Formats"),
-        tr("QuickView is planned to support:\n\n%1\n\nStage 1 sets up the app shell, viewer interface, "
-           "and safe file opening.").arg(lines.join('\n'))
+        tr("QuickView supports:\n\n%1").arg(lines.join('\n'))
     );
 }
 

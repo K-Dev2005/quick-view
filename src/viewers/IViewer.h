@@ -35,6 +35,8 @@ public:
     [[nodiscard]] virtual bool isModified() const { return false; }
     [[nodiscard]] virtual bool saveFile() { return false; }
     [[nodiscard]] virtual bool saveFileAs(const QString& /*destinationPath*/) { return false; }
+    [[nodiscard]] virtual QString saveFileFilter() const { return {}; }
+    [[nodiscard]] virtual QString lastError() const { return {}; }
 
     [[nodiscard]] virtual QUndoStack* undoStack() const { return nullptr; }
     [[nodiscard]] virtual QWidget* toolbarWidget() { return nullptr; }
@@ -45,6 +47,7 @@ signals:
     void loadFailed(const QString& filePath, const QString& errorMessage);
     void statusMessageChanged(const QString& message);
     void modificationChanged(bool modified);
+    void filePathChanged(const QString& filePath);
 };
 
 } // namespace QuickView

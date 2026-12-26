@@ -1,6 +1,7 @@
 #include "viewers/ViewerRegistry.h"
 
 #include "viewers/StatusViewer.h"
+#include "viewers/image/ImageViewer.h"
 #include "viewers/pdf/PdfViewer.h"
 
 #include <QFileInfo>
@@ -24,17 +25,7 @@ ViewerRegistry::ViewerRegistry() {
          QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("tif"),
          QStringLiteral("tiff")},
         [](QWidget* parent) {
-            return std::make_unique<StatusViewer>(
-                QStringLiteral("image"),
-                QStringLiteral("Image"),
-                QStringList{QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
-                            QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("tif"),
-                            QStringLiteral("tiff")},
-                StatusViewer::Mode::Planned,
-                QObject::tr("Image viewing and light editing (zoom, rotate, crop, resize, format conversion) "
-                            "will be enabled in Stage 3."),
-                parent
-            );
+            return std::make_unique<Image::ImageViewer>(parent);
         }
     });
 
