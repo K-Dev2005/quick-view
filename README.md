@@ -11,11 +11,15 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ## Current Status
 
-**Stage 1 — Project Setup & Main Window with File Opening**
-- C++20 / Qt 6 Widgets / CMake / MSVC 2022 project scaffold.
-- Common `IViewer` interface (`src/viewers/IViewer.h`) and extension-based `ViewerRegistry`.
-- Clean main window with welcome screen, Open dialog (`Ctrl+O`), Open Recent menu, drag-and-drop, CLI file argument, and safe handling for missing/unreadable/folder/unsupported paths (including non-English Unicode filenames).
-- Viewers for PDF, Image, Video, Excel, and PowerPoint are registered and ready to be implemented in Stages 2–7.
+**Stage 2 — PDF Viewing (MuPDF)**
+- Full off-thread PDF rendering powered by **MuPDF 1.28.7** (`libmupdf` via `vcpkg`).
+- Dedicated worker thread owns `fz_context*` / `fz_document*` exclusively with generation counters to cancel stale renders and searches.
+- Smooth continuous scrolling with virtualized lazy page-by-page rendering and a bounded LRU page cache (96 MB) + HiDPI sharpness.
+- Zoom (`Ctrl++`, `Ctrl+-`, `Ctrl+MouseWheel`), Fit Width (`Ctrl+1`), Fit Page (`Ctrl+0`), and page navigation controls.
+- Lazy collapsible thumbnails sidebar (`Ctrl+B`) that renders visible thumbnails on demand.
+- Off-thread text search (`Ctrl+F`, `F3`/`Enter`, `Shift+F3`, `Esc` to close) with highlighted match rectangles and match counter.
+- Clean password prompt for encrypted PDFs, clear error cards for damaged PDFs, and verified Unicode filename support.
+- Original PDFs are always opened read-only.
 
 ---
 
@@ -38,8 +42,8 @@ scripts/     Build helper script
 - Windows 10/11 (x64)
 - Visual Studio 2022 Build Tools (MSVC 14.4x, CMake, Ninja, Windows 10/11 SDK)
 - Qt 6.8 MSVC 2022 64-bit (`qtbase`, `qtimageformats`, `qtmultimedia`) installed at `C:\Qt\<version>\msvc2022_64`
+- `vcpkg` dependencies (`libmupdf` static x64-windows) built via [vcpkg.json](vcpkg.json) into `C:\vcpkg_qv\installed\x64-windows`
 - Optional / later stages:
-  - MuPDF (Stages 2 & 4)
   - QXlsx (Stage 6)
   - LibreOffice (Stage 7, `.ppt`/`.pptx` only)
   - Inno Setup 6 (Stage 9, installer packaging)
@@ -84,7 +88,7 @@ Ways to open a file:
 ## Roadmap
 
 1. [x] Project setup and main window with file opening
-2. [ ] PDF viewing (MuPDF)
+2. [x] PDF viewing (MuPDF)
 3. [ ] Images (view, rotate, crop, resize, convert)
 4. [ ] PDF editing and undo/redo
 5. [ ] Video playback (Qt Multimedia)

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -15,8 +15,8 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(unofficial-libmupdf CONFIG REQUIRED)
 
-# Use qt_standard_project_setup only if available (Qt 6.3+)
 if(COMMAND qt_standard_project_setup)
     qt_standard_project_setup(REQUIRES 6.5)
 endif()
@@ -30,6 +30,15 @@ add_library(quickview_core STATIC
     src/viewers/StatusViewer.cpp
     src/viewers/ViewerRegistry.h
     src/viewers/ViewerRegistry.cpp
+    src/viewers/pdf/PdfTypes.h
+    src/viewers/pdf/PdfDocumentWorker.h
+    src/viewers/pdf/PdfDocumentWorker.cpp
+    src/viewers/pdf/PdfThumbnailModel.h
+    src/viewers/pdf/PdfThumbnailModel.cpp
+    src/viewers/pdf/PdfView.h
+    src/viewers/pdf/PdfView.cpp
+    src/viewers/pdf/PdfViewer.h
+    src/viewers/pdf/PdfViewer.cpp
 )
 
 target_include_directories(quickview_core PUBLIC
@@ -40,6 +49,7 @@ target_link_libraries(quickview_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    unofficial::libmupdf::libmupdf
 )
 
 if(MSVC)
@@ -50,6 +60,8 @@ if(MSVC)
         /Zc:__cplusplus
         /EHsc
     )
+    # Suppress warnings from third-party MuPDF C headers if any
+    target_compile_options(quickview_core PRIVATE /external:W0)
 endif()
 
 qt_add_executable(QuickView

@@ -1,6 +1,7 @@
 #include "viewers/ViewerRegistry.h"
 
 #include "viewers/StatusViewer.h"
+#include "viewers/pdf/PdfViewer.h"
 
 #include <QFileInfo>
 
@@ -12,15 +13,7 @@ ViewerRegistry::ViewerRegistry() {
         QStringLiteral("PDF Document"),
         {QStringLiteral("pdf")},
         [](QWidget* parent) {
-            return std::make_unique<StatusViewer>(
-                QStringLiteral("pdf"),
-                QStringLiteral("PDF Document"),
-                QStringList{QStringLiteral("pdf")},
-                StatusViewer::Mode::Planned,
-                QObject::tr("PDF viewing (MuPDF page-by-page rendering, zoom, thumbnails, and text search) "
-                            "will be enabled in Stage 2. Editing and undo/redo follow in Stage 4."),
-                parent
-            );
+            return std::make_unique<Pdf::PdfViewer>(parent);
         }
     });
 

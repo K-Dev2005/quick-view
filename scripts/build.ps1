@@ -2,6 +2,7 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Config = "Release",
     [string]$QtPrefix = "C:\Qt\6.8.3\msvc2022_64",
+    [string]$VcpkgInstalled = "C:\vcpkg_qv\installed\x64-windows",
     [switch]$RunTests
 )
 
@@ -38,15 +39,20 @@ if (-not (Test-Path $QtPrefix)) {
 Write-Host "Using Qt6 prefix: $QtPrefix" -ForegroundColor Cyan
 Write-Host "Build config: $Config -> $buildDir" -ForegroundColor Cyan
 
+$vcpkgToolchain = Join-Path $vsRoot "VC\vcpkg\scripts\buildsystems\vcpkg.cmake"
+$vcpkgRootDir = Split-Path -Parent $VcpkgInstalled
+$vcpkgTriplet = Split-Path -Leaf $VcpkgInstalled
 $qtBin = Join-Path $QtPrefix "bin"
+$vcpkgBin = if ($Config -eq "Debug") { Join-Path $VcpkgInstalled "debug\bin" } else { Join-Path $VcpkgInstalled "bin" }
+$prefixPaths = "$QtPrefix;$VcpkgInstalled"
 $tempBat = Join-Path $env:TEMP ("quickview_build_" + [guid]::NewGuid().ToString("N") + ".cmd")
 try {
     $batLines = @(
         "@echo off",
         "call `"$vcvars`" >nul",
         "if errorlevel 1 exit /b %errorlevel%",
-        "set `"PATH=$qtBin;%PATH%`"",
-        "`"$cmakeExe`" -S `"$repoRoot`" -B `"$buildDir`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$ninjaExe`" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_BUILD_TYPE=$Config -DCMAKE_PREFIX_PATH=`"$QtPrefix`" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+        "set `"PATH=$qtBin;$vcpkgBin;%PATH%`"",
+        "`"$cmakeExe`" -S `"$repoRoot`" -B `"$buildDir`" -G Ninja -DCMAKE_MAKE_PROGRAM=`"$ninjaExe`" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_BUILD_TYPE=$Config -DCMAKE_TOOLCHAIN_FILE=`"$vcpkgToolchain`" -DVCPKG_MANIFEST_MODE=OFF -DVCPKG_INSTALLED_DIR=`"$vcpkgRootDir`" -DVCPKG_TARGET_TRIPLET=$vcpkgTriplet -DCMAKE_PREFIX_PATH=`"$prefixPaths`" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
         "if errorlevel 1 exit /b %errorlevel%",
         "`"$cmakeExe`" --build `"$buildDir`" --parallel",
         "if errorlevel 1 exit /b %errorlevel%"
@@ -59,6 +65,12 @@ try {
     cmd /c "`"$tempBat`""
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
+    }
+
+    # Copy vcpkg runtime DLLs next to QuickView.exe so it runs without extra PATH setup for MuPDF deps.
+    $outBin = Join-Path $buildDir "bin"
+    if (Test-Path $vcpkgBin) {
+        Copy-Item -Path (Join-Path $vcpkgBin "*.dll") -Destination $outBin -Force
     }
 } finally {
     if (Test-Path $tempBat) { Remove-Item -Force $tempBat -ErrorAction SilentlyContinue }
