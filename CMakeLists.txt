@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.8.0
+    VERSION 1.0.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -117,9 +117,14 @@ if(MSVC)
     target_compile_options(quickview_core PRIVATE /external:W0)
 endif()
 
+set(QUICKVIEW_APP_SOURCES src/app/main.cpp)
+if(WIN32)
+    list(APPEND QUICKVIEW_APP_SOURCES src/app/quickview.rc)
+endif()
+
 qt_add_executable(QuickView
     WIN32
-    src/app/main.cpp
+    ${QUICKVIEW_APP_SOURCES}
 )
 
 target_link_libraries(QuickView PRIVATE

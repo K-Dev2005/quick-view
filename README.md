@@ -2,25 +2,58 @@
 
 A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS **Preview** and **Quick Look**.
 
-- **View:** PDFs, images, videos, Excel spreadsheets (`.xlsx`), and PowerPoint presentations (`.ppt`, `.pptx`).
-- **Light editing:** PDFs (annotate, sign, rearrange pages) and images (crop, rotate, resize, convert) with undo/redo.
-- **Explorer preview:** Global keyboard shortcut (`Ctrl+Shift+Space`) straight from File Explorer or the Desktop.
-- **Priorities:** Never damage files, stay stable, be fast, look clean. Fully offline with zero telemetry.
+- **View:** PDFs, images (JPG, PNG, WEBP, BMP, TIFF), videos (MP4, MKV, AVI, MOV), Excel spreadsheets (`.xlsx`), and PowerPoint presentations (`.ppt`, `.pptx`).
+- **Light editing with Undo/Redo:**
+  - **PDF:** highlight, sticky text notes, image signature placement/move/resize, reorder pages (buttons or drag-and-drop thumbnails), delete pages, merge PDFs.
+  - **Images:** zoom, rotate 90° left/right, interactive crop, resize with aspect lock, format conversion (PNG/JPEG/WebP/BMP/TIFF).
+- **Explorer preview:** system tray icon, single instance, optional start with Windows, configurable global shortcut (**`Ctrl+Shift+Space`**) across multiple Explorer windows, Windows 11 tabs, and the Desktop — ignores renaming/typing in text boxes.
+- **Safety & privacy:** never overwrites an original file without asking, atomic saves, off-thread rendering/loading/conversion, temp files deleted immediately after use, full Unicode filename support, zero telemetry, 100% offline.
 
 ---
 
-## Current Status
+## Release Status (v1.0.0 — All 9 Stages Complete)
 
-**Stage 8 — Explorer Preview & System Tray Integration**
-- **Single instance** via `QLocalServer` / `QLocalSocket` (`SingleInstanceGuard`) — launching a second instance forwards the file path (full Unicode) or activates the existing window.
-- **System tray** (`TrayController`) with custom vector-drawn icon, **Start with Windows** toggle (`HKCU\...\Run\QuickView`, launches with `--tray`), **Preview Shortcut…** dialog, **Open QuickView**, and **Quit**.
-- **Global shortcut** (`GlobalHotkey`, default **`Ctrl+Shift+Space`**, configurable via `HotkeyDialog` and persisted in `QSettings`) using Win32 `RegisterHotKey` with conflict detection and fallback.
-- **Explorer & Desktop selection** (`ExplorerSelection`) via Win32/COM (`Microsoft::WRL::ComPtr` RAII):
-  - Handles **multiple Explorer windows and Windows 11 tabs** (`ShellTabWindowClass` active-tab HWND matching) plus the **Desktop** (`SWC_DESKTOP`).
-  - Reads full Unicode paths with `SIGDN_FILESYSPATH` (no `MAX_PATH` truncation).
-  - **Ignores** the shortcut outside Explorer/Desktop, or while renaming/typing in a text control (`GetGUIThreadInfo` class check + `IUIAutomation` focused control-type check).
-- Pressing the same shortcut or **`Esc`** closes the preview cleanly (closing unmodified/read-only previews immediately stops video audio and removes temp PowerPoint PDFs).
-- All viewers from Stages 2–7 active.
+1. [x] Project setup and main window with file opening
+2. [x] PDF viewing (MuPDF 1.28.7)
+3. [x] Images (view, rotate, crop, resize, convert)
+4. [x] PDF editing and undo/redo (highlight, notes, signature, reorder, delete, merge)
+5. [x] Video playback (Qt Multimedia FFmpeg backend)
+6. [x] Excel `.xlsx` read-only viewer (QXlsx `v1.5.1.1`)
+7. [x] PowerPoint read-only preview (headless LibreOffice → temp PDF)
+8. [x] Explorer preview (tray, single instance, configurable global hotkey, COM selection)
+9. [x] Packaging with `windeployqt` and Inno Setup 6 installer
+
+---
+
+## Installing & Using (End Users)
+
+Run **`dist\QuickView-Setup-1.0.0-x64.exe`**.
+
+- No Qt, Visual Studio, vcpkg, or developer tools are needed on the target PC (MSVC CRT, Qt 6, FFmpeg, and MuPDF dependencies are all bundled).
+- **Optional:** Install [LibreOffice](https://www.libreoffice.org) only if you want `.ppt`/`.pptx` slide previews. All other formats work without it.
+- During setup you can optionally:
+  - Add QuickView to File Explorer's **"Open with"** menu for all supported extensions (does not hijack your existing default apps).
+  - Start QuickView quietly in the system tray when Windows starts (`--tray`).
+  - Create a Desktop shortcut.
+
+### Everyday Shortcuts
+
+| Context | Shortcut | Action |
+| :--- | :--- | :--- |
+| Global (Explorer / Desktop) | `Ctrl+Shift+Space` *(configurable)* | Open/close instant preview for selected file |
+| Preview window | `Esc` | Close inner mode (search/crop/fullscreen) or hide preview |
+| General | `Ctrl+O` / `Ctrl+W` | Open file / Close file |
+| Editing (PDF & Images) | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) | Undo / Redo |
+| Editing (PDF & Images) | `Ctrl+S` / `Ctrl+Shift+S` | Save (asks before overwriting) / Save As… |
+| PDF | `Ctrl+F`, `F3` / `Shift+F3` | Find text, next / previous match |
+| PDF | `Ctrl+B`, `Ctrl+1` / `Ctrl+0` | Toggle thumbnails, Fit Width / Fit Page |
+| PDF & Images | `Ctrl++` / `Ctrl+-` / `Ctrl+Wheel` | Zoom in / out |
+| Images | `Ctrl+L` / `Ctrl+R` | Rotate 90° left / right |
+| Images | `Ctrl+0` / `Ctrl+1` | Fit to window / Actual size (100%) |
+| Video | `Space`, `←`/`→`, `↑`/`↓`, `M`, `F`/`F11` | Play/pause, seek ±5 s, volume, mute, fullscreen |
+| Excel (`.xlsx`) | `Ctrl+C` | Copy selected cells as TSV |
+
+To change the global preview shortcut: right-click the **QuickView tray icon → Preview Shortcut…** (or **Help → Preview Shortcut…**).
 
 ---
 
@@ -28,72 +61,63 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ```text
 src/
-  app/       App metadata, entry point, MainWindow
-  viewers/   IViewer interface, ViewerRegistry, StatusViewer
-             (pdf/, image/, video/, sheet/, office/ added in Stages 2–7)
-  shell/     Tray icon, global hotkey, Explorer COM integration (Stage 8)
-tests/       Automated Qt Test checks and sample file fixtures
-scripts/     Build helper script
+  app/
+    AppInfo.h, main.cpp, MainWindow.*   App shell, menus, undo/redo host, safe save
+    quickview.ico, quickview.rc         Multi-res app icon & Windows version metadata
+  viewers/
+    IViewer.h, ViewerRegistry.*, StatusViewer.*
+    pdf/                                MuPDF off-thread viewer, virtual edit model, atomic export
+    image/                              Qt Image off-thread loader, crop/resize/convert, undo/redo
+    video/                              Qt Multimedia FFmpeg player, fullscreen, seek, volume
+    sheet/                              QXlsx off-thread sparse read-only table & sheet tabs
+    office/                             Headless LibreOffice -> temp read-only PDF preview
+  shell/
+    SingleInstanceGuard.*               Per-user QLocalServer IPC with ACK handshake
+    GlobalHotkey.*, HotkeyDialog.*      Win32 RegisterHotKey & configurable shortcut dialog
+    ExplorerSelection.*                 Win32/COM Explorer tabs, Desktop, rename/typing guard, Run key
+    TrayController.*                    System tray icon, menu, preview toggle
+scripts/
+  build.ps1                             Builds Debug/Release with VS 2022 MSVC & runs CTest
+  generate_icon.ps1                     Generates multi-resolution src/app/quickview.ico
+  package.ps1                           Stages bundle via windeployqt, smoke-tests, builds installer
+installer/
+  QuickView.iss                         Inno Setup 6 installer script
+tests/
+  stage1_tests.cpp .. stage8_tests.cpp  Automated Qt Test verification suites
 ```
 
 ---
 
-## Prerequisites
+## Developer Prerequisites
 
 - Windows 10/11 (x64)
-- Visual Studio 2022 Build Tools (MSVC 14.4x, CMake, Ninja, Windows 10/11 SDK)
-- Qt 6.8 MSVC 2022 64-bit (`qtbase`, `qtimageformats`, `qtmultimedia`) installed at `C:\Qt\<version>\msvc2022_64`
-- `vcpkg` dependencies (`libmupdf` static x64-windows) built via [vcpkg.json](vcpkg.json) into `C:\vcpkg_qv\installed\x64-windows`
-- Optional / later stages:
-  - QXlsx (Stage 6)
-  - LibreOffice (Stage 7, `.ppt`/`.pptx` only)
-  - Inno Setup 6 (Stage 9, installer packaging)
+- Visual Studio 2022 Build Tools (MSVC 14.4x, CMake, Ninja, Windows 10/11 SDK, bundled `vcpkg`)
+- Qt 6.8.3 MSVC 2022 64-bit (`qtbase`, `qtsvg`, `qtimageformats`, `qtmultimedia`, `qttools`) at `C:\Qt\6.8.3\msvc2022_64`
+- `vcpkg` manifest dependencies (`libmupdf`) built from [vcpkg.json](vcpkg.json) into `C:\vcpkg_qv\installed\x64-windows`
+- `QXlsx v1.5.1.1` (automatically fetched by CMake `FetchContent`)
+- LibreOffice (optional runtime dependency for `.ppt`/`.pptx` conversion and Stage 7 tests)
+- Inno Setup 6 (`ISCC.exe`) for building the installer
 
 ---
 
-## Build & Test
-
-Using the included PowerShell script (automatically loads VS 2022 `vcvars64.bat`, bundled CMake/Ninja, and auto-detects Qt under `C:\Qt`):
+## Build, Test & Package
 
 ```powershell
-# Release build + run tests
+# Build Release and run all 8 automated test suites
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Config Release -RunTests
 
-# Debug build
-powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Config Debug -RunTests
+# Build standalone windeployqt bundle + clean-PATH smoke test + Inno Setup installer
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1
 ```
 
-Executable output:
-- `build\Release\bin\QuickView.exe` (or `build\Debug\bin\QuickView.exe`)
+Outputs:
+- Executable: `build\Release\bin\QuickView.exe`
+- Standalone folder: `dist\QuickView\`
+- Installer: `dist\QuickView-Setup-1.0.0-x64.exe`
 
----
-
-## Running & Opening Files (Stage 1)
-
-From PowerShell (with Qt's `bin` folder on `PATH` until Stage 9 packages DLLs with `windeployqt`):
-
-```powershell
-$env:PATH = "C:\Qt\6.8.3\msvc2022_64\bin;$env:PATH"
-.\build\Release\bin\QuickView.exe
-```
-
-Ways to open a file:
-1. **Open button / `Ctrl+O` / `File → Open…`**
-2. **Drag and drop** a file onto the window
-3. **Command line:** `.\build\Release\bin\QuickView.exe "C:\path\to\file.pdf"`
-4. **File → Open Recent** for recently opened files
-5. **"Open with" / Double-click:** Explorer passes the selected file path as the first CLI argument, which `QuickView.exe` opens automatically. Full packaging (so Qt DLLs are co-located) happens in Stage 9.
-
----
-
-## Roadmap
-
-1. [x] Project setup and main window with file opening
-2. [x] PDF viewing (MuPDF)
-3. [x] Images (view, rotate, crop, resize, convert)
-4. [x] PDF editing and undo/redo
-5. [x] Video playback (Qt Multimedia)
-6. [x] Excel `.xlsx` read-only viewer (QXlsx)
-7. [x] PowerPoint read-only preview (headless LibreOffice)
-8. [x] Explorer preview (tray, global hotkey, COM selection)
-9. [ ] Packaging with `windeployqt` and installer
+### Clean-PC Checklist
+- [ ] Run `QuickView-Setup-1.0.0-x64.exe` on a Windows 10/11 PC without Qt or Visual Studio.
+- [ ] Confirm **Open with** lists QuickView for PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, PPT, PPTX.
+- [ ] Double-click a file set to open with QuickView and confirm it opens cleanly (and a second double-click reuses the running instance).
+- [ ] With QuickView in the tray, press `Ctrl+Shift+Space` on a selected file in Explorer (including a secondary tab) and on the Desktop; verify `Esc` / hotkey closes it and renaming (`F2`) ignores it.
+- [ ] Open a `.pptx` without LibreOffice installed and confirm the helpful missing-LibreOffice message appears.
