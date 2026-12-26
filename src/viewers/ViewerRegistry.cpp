@@ -44,8 +44,8 @@ ViewerRegistry::ViewerRegistry() {
 
     registerViewer({
         QStringLiteral("sheet"),
-        QStringLiteral("Excel Spreadsheet"),
-        {QStringLiteral("xlsx")},
+        QStringLiteral("Spreadsheet / CSV"),
+        {QStringLiteral("xlsx"), QStringLiteral("csv")},
         [](QWidget* parent) {
             return std::make_unique<Sheet::SheetViewer>(parent);
         }
@@ -53,8 +53,9 @@ ViewerRegistry::ViewerRegistry() {
 
     registerViewer({
         QStringLiteral("office"),
-        QStringLiteral("PowerPoint Presentation"),
-        {QStringLiteral("ppt"), QStringLiteral("pptx")},
+        QStringLiteral("Word & PowerPoint"),
+        {QStringLiteral("ppt"), QStringLiteral("pptx"),
+         QStringLiteral("doc"), QStringLiteral("docx")},
         [](QWidget* parent) {
             return std::make_unique<Office::OfficeViewer>(parent);
         }
@@ -112,7 +113,7 @@ std::unique_ptr<IViewer> ViewerRegistry::createUnsupportedViewer(const QString& 
     const QString message = ext.isEmpty()
                                 ? QObject::tr("This file has no extension and cannot be matched to a built-in viewer.")
                                 : QObject::tr("QuickView does not support \".%1\" files. Supported types include "
-                                              "PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, PPT, and PPTX.")
+                                              "PDF, JPG, PNG, WEBP, BMP, TIFF, MP4, MKV, AVI, MOV, XLSX, CSV, DOC, DOCX, PPT, and PPTX.")
                                       .arg(ext);
 
     return std::make_unique<StatusViewer>(

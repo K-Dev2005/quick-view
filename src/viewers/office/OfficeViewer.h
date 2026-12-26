@@ -28,9 +28,10 @@ public:
     ~OfficeViewer() override;
 
     [[nodiscard]] QString viewerId() const override { return QStringLiteral("office"); }
-    [[nodiscard]] QString displayName() const override { return QStringLiteral("PowerPoint Presentation"); }
+    [[nodiscard]] QString displayName() const override { return QStringLiteral("Office Document"); }
     [[nodiscard]] QStringList supportedExtensions() const override {
-        return {QStringLiteral("ppt"), QStringLiteral("pptx")};
+        return {QStringLiteral("ppt"), QStringLiteral("pptx"),
+                QStringLiteral("doc"), QStringLiteral("docx")};
     }
 
     [[nodiscard]] LoadResult openFile(const QString& filePath) override;

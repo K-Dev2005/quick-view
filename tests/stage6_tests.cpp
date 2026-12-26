@@ -134,6 +134,55 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(failSpy.count(), 3, 5000);
         QVERIFY(viewer.lastError().contains(QStringLiteral("password-protected"), Qt::CaseInsensitive));
     }
+
+    void loadsCsvWithQuotesUnicodeNewlinesAndNumbers() {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+
+        const QString csvPath = tempDir.filePath(QString::fromUtf8("данные_日本語_तालिका.csv"));
+        {
+            QFile f(csvPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            const QByteArray bom("\xEF\xBB\xBF", 3);
+            const QByteArray body =
+                "Name,Price,Note\r\n"
+                "\"Widget, \"\"Pro\"\"\",199.95,\"Line 1\nLine 2\"\r\n"
+                "\"Café_日本語\",42,ok\r\n";
+            f.write(bom + body);
+        }
+
+        QuickView::MainWindow window;
+        QVERIFY(window.openFile(csvPath));
+        auto* viewer = qobject_cast<QuickView::Sheet::SheetViewer*>(window.currentViewer());
+        QVERIFY(viewer != nullptr);
+        QVERIFY(viewer->isReadOnly());
+
+        QTRY_VERIFY_WITH_TIMEOUT(viewer->isLoaded(), 5000);
+        QCOMPARE(viewer->sheetCount(), 1);
+        auto* model = viewer->sheetModel(0);
+        QVERIFY(model != nullptr);
+        QCOMPARE(model->rowCount(), 3);
+        QCOMPARE(model->columnCount(), 3);
+        QCOMPARE(model->data(model->index(0, 0)).toString(), QStringLiteral("Name"));
+        QCOMPARE(model->data(model->index(1, 0)).toString(), QStringLiteral("Widget, \"Pro\""));
+        QCOMPARE(model->data(model->index(1, 1)).toString(), QStringLiteral("199.95"));
+        QCOMPARE(model->data(model->index(1, 2)).toString(), QStringLiteral("Line 1\nLine 2"));
+        QCOMPARE(model->data(model->index(2, 0)).toString(), QString::fromUtf8("Café_日本語"));
+        QVERIFY(model->cellAt(1, 1)->isNumeric);
+        QVERIFY(model->cellAt(2, 1)->isNumeric);
+        QVERIFY(!(model->flags(model->index(0, 0)) & Qt::ItemIsEditable));
+
+        // Empty CSV returns a clean error
+        const QString emptyCsv = tempDir.filePath(QStringLiteral("empty.csv"));
+        {
+            QFile f(emptyCsv);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        QuickView::Sheet::SheetViewer emptyViewer;
+        QSignalSpy failSpy(&emptyViewer, &QuickView::IViewer::loadFailed);
+        QVERIFY(emptyViewer.openFile(emptyCsv).ok);
+        QTRY_COMPARE_WITH_TIMEOUT(failSpy.count(), 1, 5000);
+    }
 };
 
 QTEST_MAIN(Stage6Tests)

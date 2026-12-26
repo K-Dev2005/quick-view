@@ -52,15 +52,27 @@ void OfficeViewer::buildUi() {
     m_pdfViewer->setReadOnlyMode(true);
     connect(m_pdfViewer, &IViewer::fileLoaded, this, [this](const QString&) {
         m_loaded = true;
-        const QString name = QFileInfo(m_currentFilePath).fileName();
+        const QFileInfo fi(m_currentFilePath);
+        const QString name = fi.fileName();
+        const QString ext = fi.suffix().toLower();
+        const bool isWord = (ext == QLatin1String("doc") || ext == QLatin1String("docx"));
         const int count = m_pdfViewer->pageCount();
         emit fileLoaded(m_currentFilePath);
-        emit statusMessageChanged(
-            tr("%1  •  %2 %3  •  Read-only PowerPoint preview")
-                .arg(name)
-                .arg(count)
-                .arg(count == 1 ? tr("slide") : tr("slides"))
-        );
+        if (isWord) {
+            emit statusMessageChanged(
+                tr("%1  •  %2 %3  •  Read-only Word preview")
+                    .arg(name)
+                    .arg(count)
+                    .arg(count == 1 ? tr("page") : tr("pages"))
+            );
+        } else {
+            emit statusMessageChanged(
+                tr("%1  •  %2 %3  •  Read-only PowerPoint preview")
+                    .arg(name)
+                    .arg(count)
+                    .arg(count == 1 ? tr("slide") : tr("slides"))
+            );
+        }
     });
     connect(m_pdfViewer, &IViewer::loadFailed, this, [this](const QString&, const QString& err) {
         m_lastError = err;
@@ -117,7 +129,7 @@ void OfficeViewer::buildUi() {
     errLayout->setContentsMargins(28, 28, 28, 28);
     errLayout->setSpacing(12);
 
-    m_errorBadge = new QLabel(tr("POWERPOINT PREVIEW"), errCard);
+    m_errorBadge = new QLabel(tr("OFFICE PREVIEW"), errCard);
     m_errorBadge->setObjectName(QStringLiteral("statusBadge"));
     m_errorBadge->setProperty("severity", "warn");
     m_errorTitle = new QLabel(errCard);
@@ -240,13 +252,13 @@ LoadResult OfficeViewer::openFile(const QString& filePath) {
     if (sofficePath.isEmpty()) {
         m_libreOfficeMissing = true;
         const QString msg = tr(
-            "LibreOffice is required to preview PowerPoint (.ppt / .pptx) files.\n\n"
+            "LibreOffice is required to preview Word (.doc / .docx) and PowerPoint (.ppt / .pptx) files.\n\n"
             "Install LibreOffice from https://www.libreoffice.org (all other file types work without it), "
             "or click \"Locate soffice.exe…\" if it is installed in a custom folder."
         );
         m_lastError = msg;
         showErrorState(tr("LibreOffice Not Found"), msg, true);
-        emit statusMessageChanged(tr("LibreOffice is required to preview PowerPoint files"));
+        emit statusMessageChanged(tr("LibreOffice is required to preview Word and PowerPoint files"));
         emit loadFailed(m_currentFilePath, msg);
         return LoadResult::failure(msg);
     }
@@ -269,7 +281,7 @@ LoadResult OfficeViewer::openFile(const QString& filePath) {
     QDir().mkpath(profileDir);
     m_expectedPdfPath = QDir(outDir).filePath(QStringLiteral("source.pdf"));
 
-    showLoadingState(tr("Converting Presentation…"),
+    showLoadingState(tr("Converting Document…"),
                      tr("Preparing \"%1\" for read-only preview with LibreOffice…").arg(info.fileName()));
     emit statusMessageChanged(tr("Converting %1 to PDF…").arg(info.fileName()));
 
@@ -358,7 +370,7 @@ void OfficeViewer::onProcessFinished(int exitCode, QProcess::ExitStatus exitStat
 
     const QFileInfo pdfInfo(m_expectedPdfPath);
     if (exitStatus != QProcess::NormalExit || exitCode != 0 || !pdfInfo.exists() || pdfInfo.size() <= 0) {
-        QString msg = tr("LibreOffice could not convert this presentation. It may be damaged, encrypted, or unsupported.");
+        QString msg = tr("LibreOffice could not convert this document. It may be damaged, encrypted, or unsupported.");
         if (!stderrText.isEmpty()) {
             msg += QStringLiteral("\n\n%1").arg(stderrText.left(400));
         }

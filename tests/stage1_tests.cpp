@@ -29,6 +29,10 @@ private slots:
             {"avi", "video"},
             {"mov", "video"},
             {"xlsx", "sheet"},
+            {"csv", "sheet"},
+            {"CSV", "sheet"},
+            {"doc", "office"},
+            {"docx", "office"},
             {"ppt", "office"},
             {"pptx", "office"},
         };

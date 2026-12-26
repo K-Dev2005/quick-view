@@ -18,6 +18,13 @@ bool createSamplePptx(const QString& outputPath) {
     return py.waitForFinished(10000) && py.exitCode() == 0 && QFileInfo::exists(outputPath);
 }
 
+bool createSampleDocx(const QString& outputPath) {
+    const QString scriptPath = QStringLiteral(QT_TESTCASE_SOURCEDIR "/make_sample_docx.py");
+    QProcess py;
+    py.start(QStringLiteral("python"), {scriptPath, outputPath});
+    return py.waitForFinished(10000) && py.exitCode() == 0 && QFileInfo::exists(outputPath);
+}
+
 } // namespace
 
 class Stage7Tests final : public QObject {
@@ -83,6 +90,35 @@ private slots:
         QCOMPARE(viewer->pageCount(), 2);
 
         // Close file -> temp directory MUST be deleted automatically!
+        window.closeCurrentFile();
+        QVERIFY(!QDir(tempWorkspace).exists());
+    }
+
+    void convertsUnicodeDocxReadOnlyAndCleansUpTempDir() {
+        const QString soffice = QuickView::Office::OfficeViewer::findLibreOfficeExecutable();
+        if (soffice.isEmpty()) {
+            QSKIP("LibreOffice is not installed on this machine; skipping live Word conversion test.");
+        }
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+
+        const QString docxPath = tempDir.filePath(QString::fromUtf8("документ_日本語_दस्तावेज़_café.docx"));
+        QVERIFY(createSampleDocx(docxPath));
+
+        QuickView::MainWindow window;
+        QVERIFY(window.openFile(docxPath));
+        auto* viewer = qobject_cast<QuickView::Office::OfficeViewer*>(window.currentViewer());
+        QVERIFY(viewer != nullptr);
+        QVERIFY(viewer->isReadOnly());
+
+        const QString tempWorkspace = viewer->tempDirPath();
+        QVERIFY(!tempWorkspace.isEmpty());
+        QVERIFY(QDir(tempWorkspace).exists());
+
+        QTRY_VERIFY_WITH_TIMEOUT(viewer->isConvertedAndLoaded(), 60000);
+        QCOMPARE(viewer->pageCount(), 2);
+
         window.closeCurrentFile();
         QVERIFY(!QDir(tempWorkspace).exists());
     }

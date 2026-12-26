@@ -100,7 +100,7 @@ void MainWindow::setupUi() {
     cardLayout->addWidget(openBtn, 0, Qt::AlignCenter);
 
     auto* formats = new QLabel(
-        tr("PDF  •  JPG, PNG, WEBP, BMP, TIFF  •  MP4, MKV, AVI, MOV  •  XLSX  •  PPT, PPTX"),
+        tr("PDF  •  JPG, PNG, WEBP, BMP, TIFF  •  MP4, MKV, AVI, MOV  •  XLSX, CSV  •  DOC, DOCX, PPT, PPTX"),
         card
     );
     formats->setObjectName(QStringLiteral("welcomeFormats"));

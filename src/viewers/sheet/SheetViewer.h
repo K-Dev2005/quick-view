@@ -24,8 +24,10 @@ public:
     ~SheetViewer() override;
 
     [[nodiscard]] QString viewerId() const override { return QStringLiteral("sheet"); }
-    [[nodiscard]] QString displayName() const override { return QStringLiteral("Excel Spreadsheet"); }
-    [[nodiscard]] QStringList supportedExtensions() const override { return {QStringLiteral("xlsx")}; }
+    [[nodiscard]] QString displayName() const override { return QStringLiteral("Spreadsheet"); }
+    [[nodiscard]] QStringList supportedExtensions() const override {
+        return {QStringLiteral("xlsx"), QStringLiteral("csv")};
+    }
 
     [[nodiscard]] LoadResult openFile(const QString& filePath) override;
     void closeFile() override;
@@ -58,6 +60,7 @@ private:
     void updateStatusForCurrentSheet();
     void showErrorState(const QString& title, const QString& message);
     static WorkbookData loadWorkbookBlocking(const QString& filePath);
+    static WorkbookData loadCsvBlocking(const QString& filePath);
 
     QString m_currentFilePath;
     QString m_lastError;

@@ -15,9 +15,11 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMetaObject>
 #include <QPointer>
 #include <QStackedWidget>
+#include <QStringDecoder>
 #include <QTabWidget>
 #include <QTableView>
 #include <QThreadPool>
@@ -201,7 +203,124 @@ void SheetViewer::buildUi() {
     m_contentStack->addWidget(m_messagePage);
 }
 
+WorkbookData SheetViewer::loadCsvBlocking(const QString& filePath) {
+    WorkbookData out;
+    out.filePath = filePath;
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        out.errorMessage = QObject::tr("Unable to read CSV file: %1").arg(file.errorString());
+        return out;
+    }
+
+    const QByteArray raw = file.readAll();
+    file.close();
+    if (raw.isEmpty()) {
+        out.errorMessage = QObject::tr("This CSV file is empty.");
+        return out;
+    }
+
+    // Decode UTF-8 (stripping BOM if present); fall back cleanly to Latin-1 if invalid UTF-8 bytes exist.
+    QByteArray payload = raw;
+    if (payload.startsWith("\xEF\xBB\xBF")) {
+        payload.remove(0, 3);
+    }
+    QStringDecoder utf8Decoder(QStringDecoder::Utf8);
+    QString text = utf8Decoder.decode(payload);
+    if (utf8Decoder.hasError()) {
+        text = QString::fromLatin1(payload);
+    }
+
+    // RFC 4180 parser: supports quoted fields, commas inside quotes, embedded newlines, and escaped "".
+    SheetData sheet;
+    sheet.name = QFileInfo(filePath).completeBaseName();
+    if (sheet.name.isEmpty()) {
+        sheet.name = QStringLiteral("CSV");
+    }
+
+    int row = 0;
+    int col = 0;
+    int maxUsedRow = 0;
+    int maxUsedCol = 0;
+    QString field;
+    bool inQuotes = false;
+    bool fieldStarted = false;
+    const QLocale cLocale = QLocale::c();
+
+    auto commitCell = [&]() {
+        if (row >= kMaxDisplayRows || col >= kMaxDisplayCols) {
+            sheet.truncated = true;
+        } else if (!field.isEmpty()) {
+            bool isNum = false;
+            (void)cLocale.toDouble(field.trimmed(), &isNum);
+            SheetCell entry;
+            entry.displayText = field;
+            entry.isNumeric = isNum;
+            entry.isBold = (row == 0); // Subtle bold header row for CSV readability
+            sheet.cells.insert(SheetData::makeKey(row, col), std::move(entry));
+            maxUsedRow = std::max(maxUsedRow, row + 1);
+            maxUsedCol = std::max(maxUsedCol, col + 1);
+        }
+        field.clear();
+        fieldStarted = false;
+    };
+
+    const qsizetype n = text.size();
+    for (qsizetype i = 0; i < n; ++i) {
+        const QChar ch = text[i];
+        if (inQuotes) {
+            if (ch == QLatin1Char('"')) {
+                if (i + 1 < n && text[i + 1] == QLatin1Char('"')) {
+                    field.append(QLatin1Char('"'));
+                    ++i;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                field.append(ch);
+            }
+            continue;
+        }
+
+        if (ch == QLatin1Char('"') && !fieldStarted) {
+            inQuotes = true;
+            fieldStarted = true;
+        } else if (ch == QLatin1Char(',')) {
+            commitCell();
+            ++col;
+        } else if (ch == QLatin1Char('\r')) {
+            commitCell();
+            if (i + 1 < n && text[i + 1] == QLatin1Char('\n')) {
+                ++i;
+            }
+            ++row;
+            col = 0;
+        } else if (ch == QLatin1Char('\n')) {
+            commitCell();
+            ++row;
+            col = 0;
+        } else {
+            field.append(ch);
+            fieldStarted = true;
+        }
+    }
+
+    // Flush trailing field if the file didn't end cleanly with a newline.
+    if (fieldStarted || !field.isEmpty() || col > 0) {
+        commitCell();
+    }
+
+    sheet.rowCount = maxUsedRow;
+    sheet.colCount = maxUsedCol;
+    out.sheets.append(std::move(sheet));
+    return out;
+}
+
 WorkbookData SheetViewer::loadWorkbookBlocking(const QString& filePath) {
+    if (QFileInfo(filePath).suffix().compare(QLatin1String("csv"), Qt::CaseInsensitive) == 0) {
+        return loadCsvBlocking(filePath);
+    }
+
     WorkbookData out;
     out.filePath = filePath;
 
