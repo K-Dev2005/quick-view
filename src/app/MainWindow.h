@@ -5,6 +5,7 @@
 #include <QMainWindow>
 #include <QMetaObject>
 #include <QStringList>
+#include <functional>
 #include <memory>
 
 class QAction;
@@ -30,6 +31,12 @@ public:
 
     bool openFile(const QString& filePath);
     void closeCurrentFile();
+    void setTrayModeEnabled(bool enabled) { m_trayModeEnabled = enabled; }
+    void setPreviewMode(bool enabled) { m_previewMode = enabled; }
+    [[nodiscard]] bool isPreviewMode() const { return m_previewMode; }
+    void hideToTray();
+    void requestQuit();
+    void setHotkeySettingsHandler(std::function<void()> handler) { m_hotkeySettingsHandler = std::move(handler); }
 
     [[nodiscard]] const ViewerRegistry& registry() const { return m_registry; }
     [[nodiscard]] IViewer* currentViewer() const { return m_currentViewer.get(); }
@@ -86,6 +93,10 @@ private:
     QString m_currentFilePath;
     QStringList m_recentFiles;
     QString m_lastOpenDirectory;
+    bool m_trayModeEnabled = false;
+    bool m_previewMode = false;
+    bool m_quitRequested = false;
+    std::function<void()> m_hotkeySettingsHandler;
 
     static constexpr int kMaxRecentFiles = 10;
 };

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.7.0
+    VERSION 0.8.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -14,7 +14,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Multimedia MultimediaWidgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Multimedia MultimediaWidgets)
 find_package(unofficial-libmupdf CONFIG REQUIRED)
 
 include(FetchContent)
@@ -69,6 +69,16 @@ add_library(quickview_core STATIC
     src/viewers/sheet/SheetViewer.cpp
     src/viewers/office/OfficeViewer.h
     src/viewers/office/OfficeViewer.cpp
+    src/shell/SingleInstanceGuard.h
+    src/shell/SingleInstanceGuard.cpp
+    src/shell/GlobalHotkey.h
+    src/shell/GlobalHotkey.cpp
+    src/shell/HotkeyDialog.h
+    src/shell/HotkeyDialog.cpp
+    src/shell/ExplorerSelection.h
+    src/shell/ExplorerSelection.cpp
+    src/shell/TrayController.h
+    src/shell/TrayController.cpp
 )
 
 target_include_directories(quickview_core PUBLIC
@@ -79,11 +89,22 @@ target_link_libraries(quickview_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Network
     Qt6::Multimedia
     Qt6::MultimediaWidgets
     unofficial::libmupdf::libmupdf
     QXlsx::QXlsx
 )
+
+if(WIN32)
+    target_link_libraries(quickview_core PUBLIC
+        ole32
+        oleaut32
+        shell32
+        uuid
+        uiautomationcore
+    )
+endif()
 
 if(MSVC)
     target_compile_options(quickview_core PUBLIC
@@ -93,7 +114,6 @@ if(MSVC)
         /Zc:__cplusplus
         /EHsc
     )
-    # Suppress warnings from third-party MuPDF / QXlsx headers
     target_compile_options(quickview_core PRIVATE /external:W0)
 endif()
 

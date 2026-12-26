@@ -11,12 +11,16 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ## Current Status
 
-**Stage 7 — PowerPoint Preview (Headless LibreOffice → Read-Only PDF)**
-- Supports **`.ppt` and `.pptx`** by converting a read-only staged copy off the UI thread using **LibreOffice in headless mode** (`--headless --convert-to pdf`) with an isolated per-session temporary user profile and 90-second timeout guard.
-- Renders converted slides inside the embedded **`PdfViewer` in strict read-only mode** (zoom, scroll, thumbnails, text search enabled; editing controls hidden).
-- Automatically deletes all temporary files (`source.<ext>`, converted PDF, and temp LibreOffice profile) after closing or switching files (`PdfViewer::closeFileAndWait()` ensures Windows releases the file handle first).
-- Shows a clear, actionable message if LibreOffice is missing, with **Locate `soffice.exe`…** (persisted in settings) and **Retry** buttons — all other formats work without LibreOffice.
-- Full **Stage 2/4 PDF viewing & editing**, **Stage 3 Image viewing & editing**, **Stage 5 Video playback**, and **Stage 6 Excel `.xlsx` viewer** also active.
+**Stage 8 — Explorer Preview & System Tray Integration**
+- **Single instance** via `QLocalServer` / `QLocalSocket` (`SingleInstanceGuard`) — launching a second instance forwards the file path (full Unicode) or activates the existing window.
+- **System tray** (`TrayController`) with custom vector-drawn icon, **Start with Windows** toggle (`HKCU\...\Run\QuickView`, launches with `--tray`), **Preview Shortcut…** dialog, **Open QuickView**, and **Quit**.
+- **Global shortcut** (`GlobalHotkey`, default **`Ctrl+Shift+Space`**, configurable via `HotkeyDialog` and persisted in `QSettings`) using Win32 `RegisterHotKey` with conflict detection and fallback.
+- **Explorer & Desktop selection** (`ExplorerSelection`) via Win32/COM (`Microsoft::WRL::ComPtr` RAII):
+  - Handles **multiple Explorer windows and Windows 11 tabs** (`ShellTabWindowClass` active-tab HWND matching) plus the **Desktop** (`SWC_DESKTOP`).
+  - Reads full Unicode paths with `SIGDN_FILESYSPATH` (no `MAX_PATH` truncation).
+  - **Ignores** the shortcut outside Explorer/Desktop, or while renaming/typing in a text control (`GetGUIThreadInfo` class check + `IUIAutomation` focused control-type check).
+- Pressing the same shortcut or **`Esc`** closes the preview cleanly (closing unmodified/read-only previews immediately stops video audio and removes temp PowerPoint PDFs).
+- All viewers from Stages 2–7 active.
 
 ---
 
@@ -91,5 +95,5 @@ Ways to open a file:
 5. [x] Video playback (Qt Multimedia)
 6. [x] Excel `.xlsx` read-only viewer (QXlsx)
 7. [x] PowerPoint read-only preview (headless LibreOffice)
-8. [ ] Explorer preview (tray, global hotkey, COM selection)
+8. [x] Explorer preview (tray, global hotkey, COM selection)
 9. [ ] Packaging with `windeployqt` and installer

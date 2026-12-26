@@ -157,7 +157,7 @@ void MainWindow::setupMenusAndToolbar() {
     m_closeFileAction->setEnabled(false);
 
     fileMenu->addSeparator();
-    auto* exitAction = fileMenu->addAction(tr("E&xit"), this, &QWidget::close);
+    auto* exitAction = fileMenu->addAction(tr("E&xit"), this, &MainWindow::requestQuit);
     exitAction->setShortcut(QKeySequence::Quit);
 
     // Edit menu
@@ -172,6 +172,11 @@ void MainWindow::setupMenusAndToolbar() {
 
     // Help menu
     auto* helpMenu = menuBar()->addMenu(tr("&Help"));
+    helpMenu->addAction(tr("Preview &Shortcut…"), this, [this]() {
+        if (m_hotkeySettingsHandler) {
+            m_hotkeySettingsHandler();
+        }
+    });
     helpMenu->addAction(tr("&Supported Formats"), this, &MainWindow::showSupportedFormats);
     helpMenu->addAction(tr("&About %1").arg(QString::fromLatin1(AppInfo::kAppDisplayName)),
                         this, &MainWindow::showAboutDialog);
@@ -625,14 +630,44 @@ void MainWindow::dropEvent(QDropEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Escape && m_currentViewer && m_currentViewer->handleEscape()) {
-        event->accept();
-        return;
+    if (event->key() == Qt::Key_Escape) {
+        if (m_currentViewer && m_currentViewer->handleEscape()) {
+            event->accept();
+            return;
+        }
+        if (m_previewMode && m_trayModeEnabled) {
+            hideToTray();
+            event->accept();
+            return;
+        }
     }
     QMainWindow::keyPressEvent(event);
 }
 
+void MainWindow::hideToTray() {
+    // Close unmodified/read-only previews on hide so video audio stops and temp PowerPoint PDFs are deleted.
+    if (m_currentViewer && !m_currentViewer->isModified()) {
+        closeCurrentFile();
+    }
+    m_previewMode = false;
+    hide();
+}
+
+void MainWindow::requestQuit() {
+    if (!confirmDiscardChangesIfNeeded()) {
+        return;
+    }
+    m_quitRequested = true;
+    closeCurrentFile();
+    QApplication::quit();
+}
+
 void MainWindow::closeEvent(QCloseEvent* event) {
+    if (m_trayModeEnabled && !m_quitRequested) {
+        hideToTray();
+        event->ignore();
+        return;
+    }
     if (!confirmDiscardChangesIfNeeded()) {
         event->ignore();
         return;
