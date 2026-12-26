@@ -3,6 +3,7 @@
 #include "viewers/StatusViewer.h"
 #include "viewers/image/ImageViewer.h"
 #include "viewers/pdf/PdfViewer.h"
+#include "viewers/sheet/SheetViewer.h"
 #include "viewers/video/VideoViewer.h"
 
 #include <QFileInfo>
@@ -45,15 +46,7 @@ ViewerRegistry::ViewerRegistry() {
         QStringLiteral("Excel Spreadsheet"),
         {QStringLiteral("xlsx")},
         [](QWidget* parent) {
-            return std::make_unique<StatusViewer>(
-                QStringLiteral("sheet"),
-                QStringLiteral("Excel Spreadsheet"),
-                QStringList{QStringLiteral("xlsx")},
-                StatusViewer::Mode::Planned,
-                QObject::tr("Read-only Excel spreadsheet viewing (one tab per sheet via QXlsx) "
-                            "will be enabled in Stage 6."),
-                parent
-            );
+            return std::make_unique<Sheet::SheetViewer>(parent);
         }
     });
 

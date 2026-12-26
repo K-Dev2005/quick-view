@@ -11,11 +11,13 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ## Current Status
 
-**Stage 5 — Video Playback (Qt Multimedia)**
-- Read-only playback for **MP4, MKV, AVI, and MOV** (subject to codec support) via Qt Multimedia's FFmpeg backend (`avcodec-61` / `avformat-61`).
-- Controls bar with Play/Pause (`Space`), click-to-jump seek slider (`Left`/`Right` ±5s), elapsed/duration labels, persistent volume (`Up`/`Down`) & mute (`M`), and fullscreen (`F` / `F11` / double-click video, `Esc` to exit).
-- Clean error cards for empty, damaged, or unsupported-codec files, plus verified Unicode filename support.
-- Full **Stage 2/4 PDF viewing & editing** and **Stage 3 Image viewing & editing** also active.
+**Stage 6 — Excel `.xlsx` Read-Only Viewer (QXlsx)**
+- Read-only `.xlsx` spreadsheet viewer powered by **QXlsx `v1.5.1.1`** (fetched via CMake `FetchContent` and built statically against Qt 6.8.3).
+- Off-thread workbook loading (`QThreadPool`) with sparse `QHash`-backed `SheetModel` (`QAbstractTableModel`) so large/sparse spreadsheets stay fast and lightweight (capped at 100,000 rows × 512 columns for safety).
+- Bottom tab bar with **one tab per worksheet**, Excel-style column letters (`A..Z, AA..`), 1-based row numbers, date/time & boolean formatting, right-aligned numbers, bold/color preservation, and a read-only formula/value bar (`fx`).
+- `Ctrl+C` copies selected cells as tab-separated text, plus **Fit Columns**.
+- Clear error cards for empty, corrupt, legacy binary `.xls`, or password-protected `.xlsx` files, and full Unicode filename & cell support.
+- Full **Stage 2/4 PDF viewing & editing**, **Stage 3 Image viewing & editing**, and **Stage 5 Video playback** also active.
 
 ---
 
@@ -88,7 +90,7 @@ Ways to open a file:
 3. [x] Images (view, rotate, crop, resize, convert)
 4. [x] PDF editing and undo/redo
 5. [x] Video playback (Qt Multimedia)
-6. [ ] Excel `.xlsx` read-only viewer (QXlsx)
+6. [x] Excel `.xlsx` read-only viewer (QXlsx)
 7. [ ] PowerPoint read-only preview (headless LibreOffice)
 8. [ ] Explorer preview (tray, global hotkey, COM selection)
 9. [ ] Packaging with `windeployqt` and installer

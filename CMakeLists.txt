@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.5.0
+    VERSION 0.6.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -16,6 +16,20 @@ set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Multimedia MultimediaWidgets)
 find_package(unofficial-libmupdf CONFIG REQUIRED)
+
+include(FetchContent)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    QXlsx
+    GIT_REPOSITORY https://github.com/QtExcel/QXlsx.git
+    GIT_TAG        v1.5.1.1
+    GIT_SHALLOW    TRUE
+    SOURCE_SUBDIR  QXlsx
+)
+FetchContent_MakeAvailable(QXlsx)
+if(TARGET QXlsx AND MSVC)
+    target_compile_options(QXlsx PRIVATE /W0 /utf-8)
+endif()
 
 if(COMMAND qt_standard_project_setup)
     qt_standard_project_setup(REQUIRES 6.5)
@@ -49,6 +63,10 @@ add_library(quickview_core STATIC
     src/viewers/image/ImageViewer.cpp
     src/viewers/video/VideoViewer.h
     src/viewers/video/VideoViewer.cpp
+    src/viewers/sheet/SheetModel.h
+    src/viewers/sheet/SheetModel.cpp
+    src/viewers/sheet/SheetViewer.h
+    src/viewers/sheet/SheetViewer.cpp
 )
 
 target_include_directories(quickview_core PUBLIC
@@ -62,6 +80,7 @@ target_link_libraries(quickview_core PUBLIC
     Qt6::Multimedia
     Qt6::MultimediaWidgets
     unofficial::libmupdf::libmupdf
+    QXlsx::QXlsx
 )
 
 if(MSVC)
@@ -72,7 +91,7 @@ if(MSVC)
         /Zc:__cplusplus
         /EHsc
     )
-    # Suppress warnings from third-party MuPDF C headers if any
+    # Suppress warnings from third-party MuPDF / QXlsx headers
     target_compile_options(quickview_core PRIVATE /external:W0)
 endif()
 
