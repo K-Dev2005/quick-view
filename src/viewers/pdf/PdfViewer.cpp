@@ -631,6 +631,31 @@ void PdfViewer::closeFile() {
     updateEditControlsState();
 }
 
+void PdfViewer::closeFileAndWait() {
+    if (m_searchDebounce) {
+        m_searchDebounce->stop();
+    }
+    if (m_worker && m_workerThread && m_workerThread->isRunning()) {
+        m_worker->cancelSearch();
+        m_worker->bumpRenderGeneration();
+        QMetaObject::invokeMethod(m_worker, &PdfDocumentWorker::closeDocument, Qt::BlockingQueuedConnection);
+    }
+    m_currentFilePath.clear();
+    m_openSourcePaths.clear();
+    m_pages.clear();
+    m_annotations.clear();
+    m_undoStack.clear();
+    m_searchMatches.clear();
+    m_activeMatchIndex = -1;
+    if (m_pdfView) {
+        m_pdfView->clearDocument();
+    }
+    if (m_thumbModel) {
+        m_thumbModel->clear();
+    }
+    updateEditControlsState();
+}
+
 bool PdfViewer::handleEscape() {
     if (m_searchBar && m_searchBar->isVisible()) {
         m_searchBar->setVisible(false);

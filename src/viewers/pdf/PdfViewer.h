@@ -40,6 +40,7 @@ public:
 
     [[nodiscard]] LoadResult openFile(const QString& filePath) override;
     void closeFile() override;
+    void closeFileAndWait();
     [[nodiscard]] QString currentFilePath() const override { return m_currentFilePath; }
 
     [[nodiscard]] bool isReadOnly() const override { return m_readOnlyMode || m_pages.isEmpty(); }

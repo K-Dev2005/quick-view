@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.6.0
+    VERSION 0.7.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -67,6 +67,8 @@ add_library(quickview_core STATIC
     src/viewers/sheet/SheetModel.cpp
     src/viewers/sheet/SheetViewer.h
     src/viewers/sheet/SheetViewer.cpp
+    src/viewers/office/OfficeViewer.h
+    src/viewers/office/OfficeViewer.cpp
 )
 
 target_include_directories(quickview_core PUBLIC

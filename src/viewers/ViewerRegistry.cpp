@@ -2,6 +2,7 @@
 
 #include "viewers/StatusViewer.h"
 #include "viewers/image/ImageViewer.h"
+#include "viewers/office/OfficeViewer.h"
 #include "viewers/pdf/PdfViewer.h"
 #include "viewers/sheet/SheetViewer.h"
 #include "viewers/video/VideoViewer.h"
@@ -55,15 +56,7 @@ ViewerRegistry::ViewerRegistry() {
         QStringLiteral("PowerPoint Presentation"),
         {QStringLiteral("ppt"), QStringLiteral("pptx")},
         [](QWidget* parent) {
-            return std::make_unique<StatusViewer>(
-                QStringLiteral("office"),
-                QStringLiteral("PowerPoint Presentation"),
-                QStringList{QStringLiteral("ppt"), QStringLiteral("pptx")},
-                StatusViewer::Mode::Planned,
-                QObject::tr("Read-only PowerPoint preview via headless LibreOffice PDF conversion "
-                            "will be enabled in Stage 7."),
-                parent
-            );
+            return std::make_unique<Office::OfficeViewer>(parent);
         }
     });
 }
