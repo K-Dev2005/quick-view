@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(QuickView
-    VERSION 0.4.0
+    VERSION 0.5.0
     DESCRIPTION "Fast native Windows file preview and light editing app"
     LANGUAGES CXX
 )
@@ -14,7 +14,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Multimedia MultimediaWidgets)
 find_package(unofficial-libmupdf CONFIG REQUIRED)
 
 if(COMMAND qt_standard_project_setup)
@@ -47,6 +47,8 @@ add_library(quickview_core STATIC
     src/viewers/image/ImageDialogs.cpp
     src/viewers/image/ImageViewer.h
     src/viewers/image/ImageViewer.cpp
+    src/viewers/video/VideoViewer.h
+    src/viewers/video/VideoViewer.cpp
 )
 
 target_include_directories(quickview_core PUBLIC
@@ -57,6 +59,8 @@ target_link_libraries(quickview_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Multimedia
+    Qt6::MultimediaWidgets
     unofficial::libmupdf::libmupdf
 )
 

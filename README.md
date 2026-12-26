@@ -11,16 +11,11 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
 
 ## Current Status
 
-**Stage 4 — PDF Editing & Undo/Redo**
-- Virtual non-destructive edit model over read-only source PDFs (`PageSlot` + `PdfAnnotation` keyed by `pageUid`), with full **Undo/Redo** (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`).
-- **Annotations:**
-  - **Highlight** — drag over any page area to add translucent yellow highlights (exported as real `PDF_ANNOT_HIGHLIGHT` annotations).
-  - **Text Notes** — click to place a sticky note, double-click or right-click to edit/delete, hover to read (exported as real `PDF_ANNOT_TEXT`).
-  - **Image Signature** — pick any PNG/JPG/WebP/BMP/TIFF image, click to place, drag to move, drag corners to resize with aspect ratio lock (exported via `PDF_ANNOT_STAMP` + `pdf_set_annot_stamp_image`).
-- **Page management:** reorder pages via **Page ↑ / Page ↓** or **drag-and-drop thumbnails**, **Delete Page** (protects the last remaining page), and **Merge PDF…** (inserts pages from another PDF after the current page).
-- **Safe atomic saving:** exports via MuPDF `pdf_graft_mapped_page` to a sibling temp file and replaces atomically with `MoveFileExW` (releasing Windows file locks on confirmed in-place overwrite and rolling back cleanly on failure).
-- Includes `PdfViewer::setReadOnlyMode(bool)` so Stage 7 PowerPoint previews stay strictly view-only.
-- **Stage 3 Image viewing & editing** also active.
+**Stage 5 — Video Playback (Qt Multimedia)**
+- Read-only playback for **MP4, MKV, AVI, and MOV** (subject to codec support) via Qt Multimedia's FFmpeg backend (`avcodec-61` / `avformat-61`).
+- Controls bar with Play/Pause (`Space`), click-to-jump seek slider (`Left`/`Right` ±5s), elapsed/duration labels, persistent volume (`Up`/`Down`) & mute (`M`), and fullscreen (`F` / `F11` / double-click video, `Esc` to exit).
+- Clean error cards for empty, damaged, or unsupported-codec files, plus verified Unicode filename support.
+- Full **Stage 2/4 PDF viewing & editing** and **Stage 3 Image viewing & editing** also active.
 
 ---
 
@@ -92,7 +87,7 @@ Ways to open a file:
 2. [x] PDF viewing (MuPDF)
 3. [x] Images (view, rotate, crop, resize, convert)
 4. [x] PDF editing and undo/redo
-5. [ ] Video playback (Qt Multimedia)
+5. [x] Video playback (Qt Multimedia)
 6. [ ] Excel `.xlsx` read-only viewer (QXlsx)
 7. [ ] PowerPoint read-only preview (headless LibreOffice)
 8. [ ] Explorer preview (tray, global hotkey, COM selection)

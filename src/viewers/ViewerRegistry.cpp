@@ -3,6 +3,7 @@
 #include "viewers/StatusViewer.h"
 #include "viewers/image/ImageViewer.h"
 #include "viewers/pdf/PdfViewer.h"
+#include "viewers/video/VideoViewer.h"
 
 #include <QFileInfo>
 
@@ -35,16 +36,7 @@ ViewerRegistry::ViewerRegistry() {
         {QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("avi"),
          QStringLiteral("mov")},
         [](QWidget* parent) {
-            return std::make_unique<StatusViewer>(
-                QStringLiteral("video"),
-                QStringLiteral("Video"),
-                QStringList{QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("avi"),
-                            QStringLiteral("mov")},
-                StatusViewer::Mode::Planned,
-                QObject::tr("Read-only video playback (play, pause, seek, volume, fullscreen) "
-                            "will be enabled in Stage 5."),
-                parent
-            );
+            return std::make_unique<Video::VideoViewer>(parent);
         }
     });
 
