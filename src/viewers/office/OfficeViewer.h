@@ -2,11 +2,7 @@
 
 #include "viewers/IViewer.h"
 
-#include <QProcess>
-#include <QTemporaryDir>
-#include <atomic>
 #include <cstdint>
-#include <memory>
 
 class QLabel;
 class QProgressBar;
@@ -47,21 +43,17 @@ public:
     void setLibreOfficeOverride(const QString& exePath) { m_libreOfficeOverride = exePath; }
     [[nodiscard]] bool isConvertedAndLoaded() const { return m_loaded; }
     [[nodiscard]] int pageCount() const;
-    [[nodiscard]] QString tempDirPath() const { return m_tempDir ? m_tempDir->path() : QString(); }
+    [[nodiscard]] QString tempDirPath() const;
 
 private slots:
-    void onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus);
-    void onProcessError(QProcess::ProcessError error);
-    void onConversionTimeout();
+    void onConversionFinished(uint64_t requestId, const QString& sourcePath,
+                              const QString& pdfPath, const QString& errorMessage);
     void locateLibreOffice();
     void retryConversion();
 
 private:
     void buildUi();
-    void startConversionProcess(uint64_t generation, const QString& sofficePath,
-                                const QString& stagedInput, const QString& outDir,
-                                const QString& profileDir);
-    void cleanupActiveJob();
+    void openConvertedPdf(const QString& pdfPath);
     void showLoadingState(const QString& title, const QString& detail);
     void showErrorState(const QString& title, const QString& message, bool showLocateButton);
     [[nodiscard]] QString resolveLibreOfficePath() const;
@@ -69,15 +61,11 @@ private:
     QString m_currentFilePath;
     QString m_lastError;
     QString m_libreOfficeOverride;
-    QString m_expectedPdfPath;
+    uint64_t m_activeRequestId = 0;
     bool m_loaded = false;
-    bool m_libreOfficeMissing = false;
-    std::shared_ptr<std::atomic<uint64_t>> m_generation;
+    bool m_pendingShowLoading = false;
 
-    std::unique_ptr<QTemporaryDir> m_tempDir;
-    QProcess* m_process = nullptr;
-    QTimer* m_timeoutTimer = nullptr;
-
+    QTimer* m_loadingDelayTimer = nullptr;
     QStackedWidget* m_contentStack = nullptr;
     Pdf::PdfViewer* m_pdfViewer = nullptr;
 
@@ -92,8 +80,6 @@ private:
     QLabel* m_errorBody = nullptr;
     QPushButton* m_locateBtn = nullptr;
     QPushButton* m_retryBtn = nullptr;
-
-    static constexpr int kConversionTimeoutMs = 90000;
 };
 
 } // namespace QuickView::Office

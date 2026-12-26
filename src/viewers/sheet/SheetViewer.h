@@ -43,6 +43,7 @@ public:
     [[nodiscard]] int currentSheetIndex() const;
     void setCurrentSheetIndex(int index);
     [[nodiscard]] SheetModel* sheetModel(int index) const;
+    static void clearCache();
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

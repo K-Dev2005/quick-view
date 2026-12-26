@@ -2,6 +2,7 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCache>
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDate>
@@ -43,6 +44,23 @@ namespace {
 
 constexpr int kMaxDisplayRows = 100000;
 constexpr int kMaxDisplayCols = 512;
+constexpr int kMaxSheetCacheEntries = 12;
+
+QCache<QString, WorkbookData>& sheetCache() {
+    static QCache<QString, WorkbookData> s_cache(kMaxSheetCacheEntries);
+    return s_cache;
+}
+
+QString makeSheetCacheKey(const QString& filePath) {
+    const QFileInfo fi(filePath);
+    if (!fi.exists()) {
+        return {};
+    }
+    return QStringLiteral("%1|%2|%3")
+        .arg(fi.absoluteFilePath().toLower())
+        .arg(fi.size())
+        .arg(fi.lastModified().toMSecsSinceEpoch());
+}
 
 QString formatCellValue(const std::shared_ptr<QXlsx::Cell>& cell, bool& outIsNumeric) {
     outIsNumeric = false;
@@ -458,6 +476,17 @@ LoadResult SheetViewer::openFile(const QString& filePath) {
     m_currentFilePath = info.absoluteFilePath();
     m_lastError.clear();
     m_loaded = false;
+
+    // Instant cache hit if this exact spreadsheet was previewed recently.
+    const QString cacheKey = makeSheetCacheKey(m_currentFilePath);
+    if (!cacheKey.isEmpty()) {
+        if (const auto* cached = sheetCache().object(cacheKey)) {
+            const uint64_t generation = m_loadGeneration->fetch_add(1, std::memory_order_relaxed) + 1;
+            onWorkbookLoaded(generation, *cached);
+            return LoadResult::success();
+        }
+    }
+
     m_messageTitle->setText(tr("Opening Spreadsheet…"));
     m_messageBody->setText(info.fileName());
     m_contentStack->setCurrentWidget(m_messagePage);
@@ -503,6 +532,12 @@ void SheetViewer::onWorkbookLoaded(uint64_t generation, WorkbookData workbook) {
         emit loadFailed(m_currentFilePath, workbook.errorMessage);
         emit statusMessageChanged(workbook.errorMessage);
         return;
+    }
+
+    // Store successful parse in bounded LRU cache (small memory cost, instant re-preview).
+    const QString cacheKey = makeSheetCacheKey(workbook.filePath);
+    if (!cacheKey.isEmpty() && !sheetCache().contains(cacheKey)) {
+        sheetCache().insert(cacheKey, new WorkbookData(workbook), 1);
     }
 
     m_tabWidget->blockSignals(true);
@@ -587,6 +622,10 @@ void SheetViewer::closeFile() {
     if (m_sheetCountLabel) m_sheetCountLabel->clear();
     if (m_copyBtn) m_copyBtn->setEnabled(false);
     if (m_fitColsBtn) m_fitColsBtn->setEnabled(false);
+}
+
+void SheetViewer::clearCache() {
+    sheetCache().clear();
 }
 
 int SheetViewer::sheetCount() const {

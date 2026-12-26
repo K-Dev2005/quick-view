@@ -241,6 +241,18 @@ QString querySelectedFromDesktop(IShellWindows* shellWindows) {
 } // namespace
 #endif
 
+bool ExplorerSelection::isExplorerOrDesktopForeground() {
+#ifdef Q_OS_WIN
+    const HWND fg = ::GetForegroundWindow();
+    if (!fg) {
+        return false;
+    }
+    return classifyWindowClass(getWindowClassString(fg)) != ForegroundContext::OtherApp;
+#else
+    return false;
+#endif
+}
+
 SelectionQueryResult ExplorerSelection::queryForegroundSelection() {
     SelectionQueryResult result;
 

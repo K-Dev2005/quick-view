@@ -67,6 +67,8 @@ add_library(quickview_core STATIC
     src/viewers/sheet/SheetModel.cpp
     src/viewers/sheet/SheetViewer.h
     src/viewers/sheet/SheetViewer.cpp
+    src/viewers/office/OfficeDaemon.h
+    src/viewers/office/OfficeDaemon.cpp
     src/viewers/office/OfficeViewer.h
     src/viewers/office/OfficeViewer.cpp
     src/shell/SingleInstanceGuard.h

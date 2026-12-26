@@ -2,6 +2,8 @@
 #include "app/MainWindow.h"
 #include "shell/SingleInstanceGuard.h"
 #include "shell/TrayController.h"
+#include "viewers/office/OfficeDaemon.h"
+#include "viewers/sheet/SheetViewer.h"
 
 #include <QApplication>
 #include <QCommandLineOption>
@@ -83,6 +85,16 @@ int main(int argc, char* argv[]) {
             window.openFile(initialFile);
         });
     }
+
+    // Warm up LibreOffice daemon quietly after launch so the first Word/PowerPoint preview is fast.
+    QTimer::singleShot(1200, &app, []() {
+        QuickView::Office::OfficeDaemon::instance().warmup();
+    });
+
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() {
+        QuickView::Office::OfficeDaemon::instance().shutdown();
+        QuickView::Sheet::SheetViewer::clearCache();
+    });
 
     return app.exec();
 }

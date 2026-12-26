@@ -50,10 +50,21 @@ MainWindow::MainWindow(QWidget* parent)
 
 MainWindow::~MainWindow() {
     disconnectUndoStack();
+    for (const auto& conn : m_viewerConnections) {
+        QObject::disconnect(conn);
+    }
+    m_viewerConnections.clear();
     if (m_currentViewer) {
         m_currentViewer->closeFile();
         m_currentViewer.reset();
     }
+    for (auto& [id, pooled] : m_viewerPool) {
+        Q_UNUSED(id);
+        if (pooled) {
+            pooled->closeFile();
+        }
+    }
+    m_viewerPool.clear();
 }
 
 void MainWindow::setupUi() {
@@ -368,7 +379,7 @@ bool MainWindow::openFile(const QString& filePath) {
         return false;
     }
 
-    std::unique_ptr<IViewer> viewer = m_registry.createViewerForFile(absolutePath, m_stack);
+    std::unique_ptr<IViewer> viewer = acquireViewerForFile(absolutePath);
     m_currentFilePath = absolutePath;
     m_lastOpenDirectory = info.absolutePath();
 
@@ -395,18 +406,7 @@ void MainWindow::closeCurrentFile() {
         return;
     }
 
-    disconnectUndoStack();
-
-    if (m_viewerToolbarAction) {
-        m_mainToolBar->removeAction(m_viewerToolbarAction);
-        m_viewerToolbarAction = nullptr;
-    }
-
-    if (m_currentViewer) {
-        m_currentViewer->closeFile();
-        m_stack->removeWidget(m_currentViewer.get());
-        m_currentViewer.reset();
-    }
+    releaseCurrentViewerToPool();
 
     m_currentFilePath.clear();
     m_stack->setCurrentWidget(m_welcomePage);
@@ -416,40 +416,81 @@ void MainWindow::closeCurrentFile() {
     updateWindowTitle();
 }
 
-void MainWindow::setActiveViewer(std::unique_ptr<IViewer> viewer) {
+std::unique_ptr<IViewer> MainWindow::acquireViewerForFile(const QString& filePath) {
+    if (const auto* entry = m_registry.findByFilePath(filePath)) {
+        auto it = m_viewerPool.find(entry->id);
+        if (it != m_viewerPool.end() && it->second) {
+            std::unique_ptr<IViewer> reused = std::move(it->second);
+            m_viewerPool.erase(it);
+            return reused;
+        }
+    }
+    return m_registry.createViewerForFile(filePath, m_stack);
+}
+
+void MainWindow::releaseCurrentViewerToPool() {
     disconnectUndoStack();
+    for (const auto& conn : m_viewerConnections) {
+        QObject::disconnect(conn);
+    }
+    m_viewerConnections.clear();
 
     if (m_viewerToolbarAction) {
         m_mainToolBar->removeAction(m_viewerToolbarAction);
+        m_viewerToolbarAction->setVisible(false);
         m_viewerToolbarAction = nullptr;
     }
 
-    if (m_currentViewer) {
-        m_currentViewer->closeFile();
-        m_stack->removeWidget(m_currentViewer.get());
-        m_currentViewer.reset();
+    if (!m_currentViewer) {
+        return;
     }
 
+    m_currentViewer->closeFile();
+    const QString id = m_currentViewer->viewerId();
+    m_stack->removeWidget(m_currentViewer.get());
+    m_currentViewer->hide();
+
+    // Keep heavy reusable viewers warm; discard transient error/unsupported cards.
+    if (id != QLatin1String("unsupported") && id != QLatin1String("error")) {
+        m_viewerPool.insert_or_assign(id, std::move(m_currentViewer));
+    } else {
+        m_currentViewer.reset();
+    }
+}
+
+void MainWindow::setActiveViewer(std::unique_ptr<IViewer> viewer) {
+    releaseCurrentViewerToPool();
+
     m_currentViewer = std::move(viewer);
-    connect(m_currentViewer.get(), &IViewer::statusMessageChanged,
-            this, [this](const QString& msg) { m_statusLabel->setText(msg); });
-    connect(m_currentViewer.get(), &IViewer::modificationChanged,
-            this, [this](bool) {
-                updateEditActions();
-                updateWindowTitle();
-            });
-    connect(m_currentViewer.get(), &IViewer::filePathChanged,
-            this, [this](const QString& newPath) {
-                m_currentFilePath = newPath;
-                addRecentFile(newPath);
-                updateWindowTitle();
-            });
+    m_viewerConnections.append(connect(m_currentViewer.get(), &IViewer::statusMessageChanged,
+                                       this, [this](const QString& msg) { m_statusLabel->setText(msg); }));
+    m_viewerConnections.append(connect(m_currentViewer.get(), &IViewer::modificationChanged,
+                                       this, [this](bool) {
+                                           updateEditActions();
+                                           updateWindowTitle();
+                                       }));
+    m_viewerConnections.append(connect(m_currentViewer.get(), &IViewer::filePathChanged,
+                                       this, [this](const QString& newPath) {
+                                           m_currentFilePath = newPath;
+                                           addRecentFile(newPath);
+                                           updateWindowTitle();
+                                       }));
 
     m_stack->addWidget(m_currentViewer.get());
     m_stack->setCurrentWidget(m_currentViewer.get());
+    m_currentViewer->show();
 
     if (QWidget* extraToolbar = m_currentViewer->toolbarWidget()) {
-        m_viewerToolbarAction = m_mainToolBar->addWidget(extraToolbar);
+        const QString id = m_currentViewer->viewerId();
+        if (auto it = m_viewerToolbarActions.find(id); it != m_viewerToolbarActions.end() && it.value()) {
+            m_viewerToolbarAction = it.value();
+            m_mainToolBar->addAction(m_viewerToolbarAction);
+            m_viewerToolbarAction->setVisible(true);
+        } else {
+            m_viewerToolbarAction = m_mainToolBar->addWidget(extraToolbar);
+            m_viewerToolbarActions.insert(id, m_viewerToolbarAction);
+        }
+        extraToolbar->show();
     }
 
     m_closeFileAction->setEnabled(true);

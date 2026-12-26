@@ -8,6 +8,7 @@
 
 class QAction;
 class QMenu;
+class QTimer;
 
 namespace QuickView {
 class MainWindow;
@@ -35,6 +36,7 @@ public slots:
 
 private slots:
     void onHotkeyActivated();
+    void onPrefetchPollTick();
     void onTrayActivated(QSystemTrayIcon::ActivationReason reason);
     void toggleAutoStart(bool checked);
     void showMainWindow();
@@ -52,6 +54,9 @@ private:
     QAction* m_shortcutAction = nullptr;
     QAction* m_autoStartAction = nullptr;
     GlobalHotkey* m_hotkey = nullptr;
+    QTimer* m_prefetchTimer = nullptr;
+    QString m_lastPrefetchCandidate;
+    qint64 m_lastPrefetchSeenMs = 0;
 };
 
 } // namespace QuickView::Shell

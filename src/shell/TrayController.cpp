@@ -5,10 +5,12 @@
 #include "shell/ExplorerSelection.h"
 #include "shell/GlobalHotkey.h"
 #include "shell/HotkeyDialog.h"
+#include "viewers/office/OfficeDaemon.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QCursor>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMenu>
@@ -18,6 +20,7 @@
 #include <QPixmap>
 #include <QScreen>
 #include <QSettings>
+#include <QTimer>
 
 namespace QuickView::Shell {
 
@@ -104,6 +107,42 @@ void TrayController::initialize() {
 
     loadAndRegisterHotkey();
     updateShortcutLabels();
+
+    // Gently pre-warm selected Word/PowerPoint files in Explorer so Ctrl+Space opens instantly.
+    m_prefetchTimer = new QTimer(this);
+    m_prefetchTimer->setInterval(450);
+    connect(m_prefetchTimer, &QTimer::timeout, this, &TrayController::onPrefetchPollTick);
+    m_prefetchTimer->start();
+}
+
+void TrayController::onPrefetchPollTick() {
+    if (!m_mainWindow || m_mainWindow->isVisible()) {
+        return;
+    }
+    if (!ExplorerSelection::isExplorerOrDesktopForeground()) {
+        m_lastPrefetchCandidate.clear();
+        return;
+    }
+    const SelectionQueryResult sel = ExplorerSelection::queryForegroundSelection();
+    if (sel.isTypingOrRenaming || sel.selectedFilePath.isEmpty()) {
+        m_lastPrefetchCandidate.clear();
+        return;
+    }
+    if (!Office::OfficeDaemon::isOfficeExtension(sel.selectedFilePath)) {
+        m_lastPrefetchCandidate.clear();
+        return;
+    }
+
+    const QString path = QFileInfo(sel.selectedFilePath).absoluteFilePath();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (path != m_lastPrefetchCandidate) {
+        m_lastPrefetchCandidate = path;
+        m_lastPrefetchSeenMs = now;
+        return; // Wait one poll tick (~300-450 ms) so rapid arrow-key scrolling doesn't spam conversions.
+    }
+    if (now - m_lastPrefetchSeenMs >= 300) {
+        Office::OfficeDaemon::instance().prefetch(path);
+    }
 }
 
 bool TrayController::isTrayAvailable() const {

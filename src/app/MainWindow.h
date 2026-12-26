@@ -2,10 +2,12 @@
 
 #include "viewers/ViewerRegistry.h"
 
+#include <QHash>
 #include <QMainWindow>
 #include <QMetaObject>
 #include <QStringList>
 #include <functional>
+#include <map>
 #include <memory>
 
 class QAction;
@@ -67,6 +69,8 @@ private:
     void loadRecentFiles();
     void saveRecentFiles() const;
     void setActiveViewer(std::unique_ptr<IViewer> viewer);
+    void releaseCurrentViewerToPool();
+    std::unique_ptr<IViewer> acquireViewerForFile(const QString& filePath);
     void disconnectUndoStack();
     void connectUndoStack();
     void updateEditActions();
@@ -88,7 +92,12 @@ private:
     QLabel* m_statusLabel = nullptr;
 
     QList<QMetaObject::Connection> m_undoConnections;
+    QList<QMetaObject::Connection> m_viewerConnections;
 
+    // Warm viewer pool keeps heavy viewers (MuPDF worker, FFmpeg QMediaPlayer, OfficeViewer)
+    // alive across Esc + Ctrl+Space cycles for near-instant subsequent previews.
+    std::map<QString, std::unique_ptr<IViewer>> m_viewerPool;
+    QHash<QString, QAction*> m_viewerToolbarActions;
     std::unique_ptr<IViewer> m_currentViewer;
     QString m_currentFilePath;
     QStringList m_recentFiles;

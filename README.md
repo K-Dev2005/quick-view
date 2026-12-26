@@ -7,7 +7,8 @@ A fast, lightweight, offline native Windows 10/11 desktop app inspired by macOS 
   - **PDF:** highlight, sticky text notes, image signature placement/move/resize, reorder pages (buttons or drag-and-drop thumbnails), delete pages, merge PDFs.
   - **Images:** zoom, rotate 90° left/right, interactive crop, resize with aspect lock, format conversion (PNG/JPEG/WebP/BMP/TIFF).
 - **Explorer preview:** system tray icon, single instance, optional start with Windows, configurable global shortcut (**`Ctrl+Space`**) across multiple Explorer windows, Windows 11 tabs, and the Desktop — ignores renaming/typing in text boxes.
-- **Safety & privacy:** never overwrites an original file without asking, atomic saves, off-thread rendering/loading/conversion, temp files deleted immediately after use, full Unicode filename support, zero telemetry, 100% offline.
+- **Safety & privacy:** never overwrites an original file without asking, atomic saves, off-thread rendering/loading/conversion, per-session temp cache deleted on exit (with Win32 Job Object cleanup), full Unicode filename support, zero telemetry, 100% offline.
+- **Instant previews:** keeps a warm viewer pool alive across `Esc`/`Ctrl+Space` cycles, a bounded LRU cache for parsed `.xlsx`/`.csv` sheets (12 entries), and a warm headless LibreOffice UNO daemon + bounded session PDF cache (32 entries / 128 MB) with gentle Explorer selection pre-warming for `.doc`/`.docx`/`.ppt`/`.pptx`.
 
 ---
 
@@ -70,7 +71,7 @@ src/
     image/                              Qt Image off-thread loader, crop/resize/convert, undo/redo
     video/                              Qt Multimedia FFmpeg player, fullscreen, seek, volume
     sheet/                              QXlsx off-thread sparse read-only table & sheet tabs
-    office/                             Headless LibreOffice -> temp read-only PDF preview
+    office/                             Warm LibreOffice UNO daemon + session PDF cache -> read-only PDF preview
   shell/
     SingleInstanceGuard.*               Per-user QLocalServer IPC with ACK handshake
     GlobalHotkey.*, HotkeyDialog.*      Win32 RegisterHotKey & configurable shortcut dialog

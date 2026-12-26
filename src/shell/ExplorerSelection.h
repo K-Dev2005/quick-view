@@ -20,6 +20,9 @@ struct SelectionQueryResult {
 
 class ExplorerSelection {
 public:
+    // Ultra-cheap check (no COM calls) returning true only if Explorer or Desktop is foreground.
+    [[nodiscard]] static bool isExplorerOrDesktopForeground();
+
     // Inspects the current foreground window (File Explorer windows/tabs or Desktop).
     // Returns isTypingOrRenaming=true if the user is renaming a file or typing in a text box.
     [[nodiscard]] static SelectionQueryResult queryForegroundSelection();

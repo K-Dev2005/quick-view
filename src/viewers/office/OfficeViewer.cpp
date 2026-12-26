@@ -1,38 +1,38 @@
 #include "viewers/office/OfficeViewer.h"
 
+#include "viewers/office/OfficeDaemon.h"
 #include "viewers/pdf/PdfViewer.h"
 
-#include <QCoreApplication>
-#include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMetaObject>
-#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
 #include <QStackedWidget>
-#include <QStandardPaths>
-#include <QThreadPool>
 #include <QTimer>
-#include <QUrl>
 #include <QVBoxLayout>
 
 namespace QuickView::Office {
 
 OfficeViewer::OfficeViewer(QWidget* parent)
-    : IViewer(parent)
-    , m_generation(std::make_shared<std::atomic<uint64_t>>(0)) {
-    m_timeoutTimer = new QTimer(this);
-    m_timeoutTimer->setSingleShot(true);
-    m_timeoutTimer->setInterval(kConversionTimeoutMs);
-    connect(m_timeoutTimer, &QTimer::timeout, this, &OfficeViewer::onConversionTimeout);
+    : IViewer(parent) {
+    m_loadingDelayTimer = new QTimer(this);
+    m_loadingDelayTimer->setSingleShot(true);
+    m_loadingDelayTimer->setInterval(180);
+    connect(m_loadingDelayTimer, &QTimer::timeout, this, [this]() {
+        if (m_pendingShowLoading && !m_loaded) {
+            m_contentStack->setCurrentWidget(m_loadingPage);
+        }
+    });
 
     buildUi();
+
+    connect(&OfficeDaemon::instance(), &OfficeDaemon::conversionFinished,
+            this, &OfficeViewer::onConversionFinished);
 }
 
 OfficeViewer::~OfficeViewer() {
@@ -52,11 +52,14 @@ void OfficeViewer::buildUi() {
     m_pdfViewer->setReadOnlyMode(true);
     connect(m_pdfViewer, &IViewer::fileLoaded, this, [this](const QString&) {
         m_loaded = true;
+        m_pendingShowLoading = false;
+        m_loadingDelayTimer->stop();
         const QFileInfo fi(m_currentFilePath);
         const QString name = fi.fileName();
         const QString ext = fi.suffix().toLower();
         const bool isWord = (ext == QLatin1String("doc") || ext == QLatin1String("docx"));
         const int count = m_pdfViewer->pageCount();
+        m_contentStack->setCurrentWidget(m_pdfViewer);
         emit fileLoaded(m_currentFilePath);
         if (isWord) {
             emit statusMessageChanged(
@@ -75,20 +78,25 @@ void OfficeViewer::buildUi() {
         }
     });
     connect(m_pdfViewer, &IViewer::loadFailed, this, [this](const QString&, const QString& err) {
+        m_pendingShowLoading = false;
+        m_loadingDelayTimer->stop();
         m_lastError = err;
-        showErrorState(tr("Cannot Display Converted Presentation"), err, false);
+        showErrorState(tr("Cannot Display Converted Document"), err, false);
         emit loadFailed(m_currentFilePath, err);
     });
     connect(m_pdfViewer, &IViewer::statusMessageChanged, this, [this](const QString& msg) {
         if (m_loaded) {
             QString clean = msg;
-            clean.replace(QStringLiteral("source.pdf"), QFileInfo(m_currentFilePath).fileName());
+            const QString cachedBase = QFileInfo(m_pdfViewer->currentFilePath()).fileName();
+            if (!cachedBase.isEmpty()) {
+                clean.replace(cachedBase, QFileInfo(m_currentFilePath).fileName());
+            }
             emit statusMessageChanged(clean);
         }
     });
     m_contentStack->addWidget(m_pdfViewer);
 
-    // Page 1: Converting progress card
+    // Page 1: Converting progress card (shown only if conversion exceeds 180 ms)
     m_loadingPage = new QWidget(m_contentStack);
     auto* loadOuter = new QVBoxLayout(m_loadingPage);
     loadOuter->addStretch(1);
@@ -98,14 +106,14 @@ void OfficeViewer::buildUi() {
     auto* loadLayout = new QVBoxLayout(loadCard);
     loadLayout->setContentsMargins(28, 28, 28, 28);
     loadLayout->setSpacing(12);
-    m_loadingTitle = new QLabel(tr("Converting Presentation…"), loadCard);
+    m_loadingTitle = new QLabel(tr("Converting Document…"), loadCard);
     m_loadingTitle->setObjectName(QStringLiteral("statusTitle"));
     m_loadingTitle->setWordWrap(true);
     m_loadingDetail = new QLabel(loadCard);
     m_loadingDetail->setObjectName(QStringLiteral("statusMessage"));
     m_loadingDetail->setWordWrap(true);
     m_progressBar = new QProgressBar(loadCard);
-    m_progressBar->setRange(0, 0); // Indeterminate
+    m_progressBar->setRange(0, 0);
     m_progressBar->setTextVisible(false);
     loadLayout->addWidget(m_loadingTitle);
     loadLayout->addWidget(m_loadingDetail);
@@ -176,47 +184,25 @@ int OfficeViewer::pageCount() const {
     return m_pdfViewer ? m_pdfViewer->pageCount() : 0;
 }
 
+QString OfficeViewer::tempDirPath() const {
+    return OfficeDaemon::instance().sessionCacheDir();
+}
+
+QString OfficeViewer::findLibreOfficeExecutable() {
+    return OfficeDaemon::findLibreOfficeExecutable();
+}
+
 QString OfficeViewer::resolveLibreOfficePath() const {
     if (!m_libreOfficeOverride.isEmpty()) {
         return QFileInfo::exists(m_libreOfficeOverride) ? m_libreOfficeOverride : QString();
     }
-    return findLibreOfficeExecutable();
-}
-
-QString OfficeViewer::findLibreOfficeExecutable() {
-    QSettings settings;
-    const QString configured = settings.value(QStringLiteral("office/sofficePath")).toString();
-    if (!configured.isEmpty() && QFileInfo::exists(configured)) {
-        return configured;
-    }
-
-    const QString fromPath = QStandardPaths::findExecutable(QStringLiteral("soffice.exe"));
-    if (!fromPath.isEmpty()) {
-        return fromPath;
-    }
-    const QString fromPathGeneric = QStandardPaths::findExecutable(QStringLiteral("soffice"));
-    if (!fromPathGeneric.isEmpty()) {
-        return fromPathGeneric;
-    }
-
-    const QString localAppData = qEnvironmentVariable("LOCALAPPDATA");
-    const QStringList candidates = {
-        QStringLiteral("C:/Program Files/LibreOffice/program/soffice.exe"),
-        QStringLiteral("C:/Program Files (x86)/LibreOffice/program/soffice.exe"),
-        localAppData + QStringLiteral("/Programs/LibreOffice/program/soffice.exe"),
-    };
-    for (const QString& c : candidates) {
-        if (!c.isEmpty() && QFileInfo::exists(c)) {
-            return c;
-        }
-    }
-    return {};
+    return OfficeDaemon::findLibreOfficeExecutable();
 }
 
 LoadResult OfficeViewer::openFile(const QString& filePath) {
     const QFileInfo info(filePath);
     if (!info.exists() || !info.isFile()) {
-        const QString msg = tr("The presentation file could not be found.");
+        const QString msg = tr("The document file could not be found.");
         m_lastError = msg;
         showErrorState(tr("File Not Found"), msg, false);
         emit loadFailed(filePath, msg);
@@ -225,7 +211,7 @@ LoadResult OfficeViewer::openFile(const QString& filePath) {
 
     QFile probe(filePath);
     if (!probe.open(QIODevice::ReadOnly)) {
-        const QString msg = tr("Unable to read this presentation: %1").arg(probe.errorString());
+        const QString msg = tr("Unable to read this document: %1").arg(probe.errorString());
         m_lastError = msg;
         showErrorState(tr("Cannot Read File"), msg, false);
         emit loadFailed(filePath, msg);
@@ -235,22 +221,20 @@ LoadResult OfficeViewer::openFile(const QString& filePath) {
     probe.close();
 
     if (fileSize <= 0) {
-        const QString msg = tr("This presentation file is empty or damaged.");
+        const QString msg = tr("This document file is empty or damaged.");
         m_lastError = msg;
-        showErrorState(tr("Cannot Open Presentation"), msg, false);
+        showErrorState(tr("Cannot Open Document"), msg, false);
         emit loadFailed(filePath, msg);
         return LoadResult::failure(msg);
     }
 
-    cleanupActiveJob();
+    closeFile();
     m_currentFilePath = info.absoluteFilePath();
     m_lastError.clear();
     m_loaded = false;
-    m_libreOfficeMissing = false;
 
     const QString sofficePath = resolveLibreOfficePath();
     if (sofficePath.isEmpty()) {
-        m_libreOfficeMissing = true;
         const QString msg = tr(
             "LibreOffice is required to preview Word (.doc / .docx) and PowerPoint (.ppt / .pptx) files.\n\n"
             "Install LibreOffice from https://www.libreoffice.org (all other file types work without it), "
@@ -263,193 +247,76 @@ LoadResult OfficeViewer::openFile(const QString& filePath) {
         return LoadResult::failure(msg);
     }
 
-    m_tempDir = std::make_unique<QTemporaryDir>();
-    if (!m_tempDir->isValid()) {
-        const QString msg = tr("Could not create a temporary directory for PowerPoint conversion.");
-        m_lastError = msg;
-        showErrorState(tr("Conversion Failed"), msg, false);
-        emit loadFailed(m_currentFilePath, msg);
-        return LoadResult::failure(msg);
+    // Fast path: already converted & cached (from earlier preview or background Explorer pre-warm)!
+    const QString cachedPdf = OfficeDaemon::instance().lookupCachedPdf(m_currentFilePath);
+    if (!cachedPdf.isEmpty()) {
+        openConvertedPdf(cachedPdf);
+        return LoadResult::success();
     }
-    m_tempDir->setAutoRemove(true);
 
-    const QString ext = info.suffix().toLower();
-    const QString stagedInput = m_tempDir->filePath(QStringLiteral("source.%1").arg(ext));
-    const QString outDir = m_tempDir->filePath(QStringLiteral("pdf_out"));
-    const QString profileDir = m_tempDir->filePath(QStringLiteral("lo_profile"));
-    QDir().mkpath(outDir);
-    QDir().mkpath(profileDir);
-    m_expectedPdfPath = QDir(outDir).filePath(QStringLiteral("source.pdf"));
-
+    // Slow path: queue conversion on warm LibreOffice daemon. Delay showing spinner by 180 ms
+    // so warm conversions feel crisp with zero distracting flash.
+    m_pendingShowLoading = true;
     showLoadingState(tr("Converting Document…"),
                      tr("Preparing \"%1\" for read-only preview with LibreOffice…").arg(info.fileName()));
-    emit statusMessageChanged(tr("Converting %1 to PDF…").arg(info.fileName()));
+    m_contentStack->setCurrentWidget(m_pdfViewer);
+    m_loadingDelayTimer->start();
+    emit statusMessageChanged(tr("Converting %1…").arg(info.fileName()));
 
-    const uint64_t generation = m_generation->fetch_add(1, std::memory_order_relaxed) + 1;
-    const QString absSource = m_currentFilePath;
-    QPointer<OfficeViewer> self(this);
-    auto genToken = m_generation;
-
-    // Stage a read-only copy off the UI thread so the original is never touched and Unicode names stay safe.
-    QThreadPool::globalInstance()->start([self, genToken, generation, absSource, stagedInput, sofficePath, outDir, profileDir]() {
-        if (generation != genToken->load(std::memory_order_relaxed)) {
-            return;
-        }
-        const bool copied = QFile::copy(absSource, stagedInput);
-        if (generation != genToken->load(std::memory_order_relaxed)) {
-            return;
-        }
-        if (QCoreApplication* app = QCoreApplication::instance()) {
-            QMetaObject::invokeMethod(
-                app,
-                [self, generation, copied, sofficePath, stagedInput, outDir, profileDir]() {
-                    if (!self) {
-                        return;
-                    }
-                    if (!copied) {
-                        self->m_lastError = tr("Could not copy presentation into temporary workspace.");
-                        self->showErrorState(tr("Conversion Failed"), self->m_lastError, false);
-                        self->cleanupActiveJob();
-                        emit self->loadFailed(self->m_currentFilePath, self->m_lastError);
-                        return;
-                    }
-                    self->startConversionProcess(generation, sofficePath, stagedInput, outDir, profileDir);
-                },
-                Qt::QueuedConnection
-            );
-        }
-    });
-
+    m_activeRequestId = OfficeDaemon::instance().requestConvert(m_currentFilePath, false, m_libreOfficeOverride);
     return LoadResult::success();
 }
 
-void OfficeViewer::startConversionProcess(
-    uint64_t generation,
-    const QString& sofficePath,
-    const QString& stagedInput,
-    const QString& outDir,
-    const QString& profileDir
-) {
-    if (generation != m_generation->load(std::memory_order_relaxed)) {
-        return;
-    }
-
-    m_process = new QProcess(this);
-    connect(m_process, &QProcess::finished, this, &OfficeViewer::onProcessFinished);
-    connect(m_process, &QProcess::errorOccurred, this, &OfficeViewer::onProcessError);
-
-    const QString profileUrl = QUrl::fromLocalFile(profileDir).toString();
-    const QStringList args = {
-        QStringLiteral("-env:UserInstallation=%1").arg(profileUrl),
-        QStringLiteral("--headless"),
-        QStringLiteral("--norestore"),
-        QStringLiteral("--nolockcheck"),
-        QStringLiteral("--nodefault"),
-        QStringLiteral("--nofirststartwizard"),
-        QStringLiteral("--convert-to"),
-        QStringLiteral("pdf"),
-        QStringLiteral("--outdir"),
-        QDir::toNativeSeparators(outDir),
-        QDir::toNativeSeparators(stagedInput)
-    };
-
-    m_timeoutTimer->start();
-    m_process->start(sofficePath, args);
-}
-
-void OfficeViewer::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus) {
-    m_timeoutTimer->stop();
-    QProcess* proc = m_process;
-    m_process = nullptr;
-
-    QString stderrText;
-    if (proc) {
-        stderrText = QString::fromUtf8(proc->readAllStandardError()).trimmed();
-        proc->deleteLater();
-    }
-
-    const QFileInfo pdfInfo(m_expectedPdfPath);
-    if (exitStatus != QProcess::NormalExit || exitCode != 0 || !pdfInfo.exists() || pdfInfo.size() <= 0) {
-        QString msg = tr("LibreOffice could not convert this document. It may be damaged, encrypted, or unsupported.");
-        if (!stderrText.isEmpty()) {
-            msg += QStringLiteral("\n\n%1").arg(stderrText.left(400));
-        }
-        m_lastError = msg;
-        cleanupActiveJob();
-        showErrorState(tr("Conversion Failed"), msg, false);
-        emit statusMessageChanged(tr("PowerPoint conversion failed"));
-        emit loadFailed(m_currentFilePath, msg);
-        return;
-    }
-
+void OfficeViewer::openConvertedPdf(const QString& pdfPath) {
+    m_pendingShowLoading = false;
+    m_loadingDelayTimer->stop();
     m_contentStack->setCurrentWidget(m_pdfViewer);
-    const LoadResult res = m_pdfViewer->openFile(m_expectedPdfPath);
+    const LoadResult res = m_pdfViewer->openFile(pdfPath);
     if (!res.ok) {
         m_lastError = res.errorMessage;
-        cleanupActiveJob();
-        showErrorState(tr("Cannot Display Presentation"), res.errorMessage, false);
+        showErrorState(tr("Cannot Display Document"), res.errorMessage, false);
         emit loadFailed(m_currentFilePath, res.errorMessage);
     }
 }
 
-void OfficeViewer::onProcessError(QProcess::ProcessError error) {
-    if (error == QProcess::FailedToStart) {
-        m_timeoutTimer->stop();
-        QProcess* proc = m_process;
-        m_process = nullptr;
-        const QString detail = proc ? proc->errorString() : tr("Unknown error");
-        if (proc) {
-            proc->deleteLater();
-        }
-        m_lastError = tr("Failed to launch LibreOffice: %1").arg(detail);
-        cleanupActiveJob();
-        showErrorState(tr("Cannot Start LibreOffice"), m_lastError, true);
+void OfficeViewer::onConversionFinished(
+    uint64_t requestId,
+    const QString& sourcePath,
+    const QString& pdfPath,
+    const QString& errorMessage
+) {
+    if (requestId != m_activeRequestId || sourcePath != m_currentFilePath) {
+        return;
+    }
+    m_activeRequestId = 0;
+    m_pendingShowLoading = false;
+    m_loadingDelayTimer->stop();
+
+    if (!errorMessage.isEmpty() || pdfPath.isEmpty()) {
+        m_lastError = errorMessage.isEmpty()
+                          ? tr("LibreOffice could not convert this document. It may be damaged or encrypted.")
+                          : errorMessage;
+        showErrorState(tr("Conversion Failed"), m_lastError, false);
+        emit statusMessageChanged(tr("Document conversion failed"));
         emit loadFailed(m_currentFilePath, m_lastError);
+        return;
     }
-}
 
-void OfficeViewer::onConversionTimeout() {
-    if (m_process) {
-        disconnect(m_process, nullptr, this, nullptr);
-        m_process->kill();
-        m_process->waitForFinished(3000);
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
-    m_lastError = tr("Converting this presentation took longer than 90 seconds and was stopped.");
-    cleanupActiveJob();
-    showErrorState(tr("Conversion Timed Out"), m_lastError, false);
-    emit statusMessageChanged(tr("PowerPoint conversion timed out"));
-    emit loadFailed(m_currentFilePath, m_lastError);
-}
-
-void OfficeViewer::cleanupActiveJob() {
-    m_generation->fetch_add(1, std::memory_order_relaxed);
-    if (m_timeoutTimer) {
-        m_timeoutTimer->stop();
-    }
-    if (m_process) {
-        disconnect(m_process, nullptr, this, nullptr);
-        if (m_process->state() != QProcess::NotRunning) {
-            m_process->kill();
-            m_process->waitForFinished(3000);
-        }
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
-    // Wait for MuPDF worker thread to release the temp PDF handle before deleting m_tempDir!
-    if (m_pdfViewer) {
-        m_pdfViewer->closeFileAndWait();
-    }
-    m_expectedPdfPath.clear();
-    m_tempDir.reset();
-    m_loaded = false;
+    openConvertedPdf(pdfPath);
 }
 
 void OfficeViewer::closeFile() {
-    cleanupActiveJob();
+    m_activeRequestId = 0;
+    m_pendingShowLoading = false;
+    if (m_loadingDelayTimer) {
+        m_loadingDelayTimer->stop();
+    }
+    if (m_pdfViewer) {
+        m_pdfViewer->closeFileAndWait();
+    }
     m_currentFilePath.clear();
     m_lastError.clear();
+    m_loaded = false;
 }
 
 void OfficeViewer::locateLibreOffice() {
@@ -476,7 +343,6 @@ void OfficeViewer::retryConversion() {
 void OfficeViewer::showLoadingState(const QString& title, const QString& detail) {
     m_loadingTitle->setText(title);
     m_loadingDetail->setText(detail);
-    m_contentStack->setCurrentWidget(m_loadingPage);
 }
 
 void OfficeViewer::showErrorState(const QString& title, const QString& message, bool showLocateButton) {
